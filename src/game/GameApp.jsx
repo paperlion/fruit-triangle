@@ -54,8 +54,8 @@ export default function GameApp() {
   const [saveAvailable, setSaveAvailable] = useState(() => hasSave());
   const [session, setSession] = useState(null);
   const [selection, setSelection] = useState([]);
-  const [feedback, setFeedback] = useState('');
-  const [feedbackKind, setFeedbackKind] = useState('info');
+  const [popup, setPopup] = useState(null);
+  const popupTimer = useRef(null);
   const [triangle, setTriangle] = useState(null);
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -68,7 +68,14 @@ export default function GameApp() {
   useEffect(() => () => {
     runRef.current += 1;
     clearTimeout(timerRef.current);
+    clearTimeout(popupTimer.current);
   }, []);
+
+  function showPopup(text, kind) {
+    clearTimeout(popupTimer.current);
+    setPopup({ id: Date.now(), text, kind });
+    popupTimer.current = setTimeout(() => setPopup(null), 900);
+  }
 
   const selectedKeys = useMemo(
     () => new Set(selection.map(cellKey)),
@@ -123,10 +130,6 @@ export default function GameApp() {
     setTriangle(null);
     setClearedKeys(new Set());
     setBusy(false);
-    if (!won) {
-      setFeedback(gained > 0 ? `消除完成，+${gained} 分` : '请点选三颗水果');
-      setFeedbackKind(gained > 0 ? 'success' : 'info');
-    }
   }
 
   async function openSession(nextSession, message) {
@@ -139,14 +142,10 @@ export default function GameApp() {
     setSettingsOpen(false);
     setScreen('play');
     showBoard(nextSession);
-    setFeedback(message);
-    setFeedbackKind('info');
     if (!hasScoringMove(nextSession.mask, nextSession.fruits)) {
       const fruits = await shuffleUntilClearable(nextSession.mask, nextSession.fruits, runId);
       if (runRef.current !== runId) return;
       showBoard({ ...nextSession, fruits });
-      setFeedback(message);
-      setFeedbackKind('info');
     }
     setBusy(false);
   }
@@ -157,8 +156,6 @@ export default function GameApp() {
     while (!hasScoringMove(mask, next) && guard < 24) {
       next = shuffleFruits(mask, next);
       guard += 1;
-      setFeedback('当前没有可消除的三角形，正在重新摆放水果');
-      setFeedbackKind('info');
       setPhase('shuffle');
       setPieces(piecesFromGrid(next));
       setSession((current) => (current ? { ...current, fruits: next } : current));
@@ -176,7 +173,7 @@ export default function GameApp() {
     setSelection([]);
     setSettingsOpen(false);
     setClearedKeys(new Set());
-    setFeedback('');
+    setPopup(null);
     setPhase('idle');
     setSaveAvailable(hasSave());
     setScreen('menu');
@@ -219,8 +216,6 @@ export default function GameApp() {
     }
     setSelection(next);
     if (next.length < 3) {
-      setFeedback(`已选 ${next.length} / 3`);
-      setFeedbackKind('info');
       return;
     }
     resolveSelection(next);
@@ -229,8 +224,7 @@ export default function GameApp() {
   async function resolveSelection(nextSelection) {
     const result = evaluateSelection(session.mask, session.fruits, nextSelection);
     if (!result.ok) {
-      setFeedback(result.reason);
-      setFeedbackKind('error');
+      showPopup(result.reason, 'fail');
       setTriangle(null);
       setBusy(true);
       const runId = runRef.current;
@@ -238,8 +232,6 @@ export default function GameApp() {
       if (runRef.current !== runId) return;
       setSelection([]);
       setBusy(false);
-      setFeedback('请重新选择三颗水果');
-      setFeedbackKind('info');
       return;
     }
 
@@ -249,13 +241,7 @@ export default function GameApp() {
     setClearedKeys(new Set(result.eliminated.map(cellKey)));
     setPhase('slice');
     const gained = result.score;
-    if (gained === 0) {
-      setFeedback('三角形成立，但没有可消除的水果');
-      setFeedbackKind('info');
-    } else {
-      setFeedback(`消除 ${result.eliminated.length} 颗，+${gained} 分`);
-      setFeedbackKind('success');
-    }
+    if (gained > 0) showPopup(`+${gained}`, 'gain');
 
     await wait(timerRef, SLICE_MS);
     if (runRef.current !== runId) return;
@@ -320,8 +306,7 @@ export default function GameApp() {
             selectedKeys={selectedKeys}
             clearedKeys={clearedKeys}
             triangle={triangle}
-            feedback={feedback}
-            feedbackKind={feedbackKind}
+            popup={popup}
             busy={busy}
             settingsOpen={settingsOpen}
             onToggle={toggleSelect}
@@ -429,8 +414,7 @@ function PlayScreen({
   selectedKeys,
   clearedKeys,
   triangle,
-  feedback,
-  feedbackKind,
+  popup,
   busy,
   settingsOpen,
   onToggle,
@@ -463,8 +447,6 @@ function PlayScreen({
           </button>
         </div>
       </header>
-
-      <p className={`feedback ${feedbackKind}`}>{feedback}</p>
 
       <div
         className={`board-wrap phase-${phase}`}
@@ -529,9 +511,12 @@ function PlayScreen({
             />
           </svg>
         )}
+        {popup && (
+          <div key={popup.id} className={`score-popup ${popup.kind}`} role="status">
+            {popup.text}
+          </div>
+        )}
       </div>
-
-      <p className="hint">已选 {selection.length} / 3 · 格子坐标在三角形内或边上的水果会消除</p>
 
       {won && (
         <div className="overlay-card">

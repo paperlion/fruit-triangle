@@ -73,8 +73,8 @@ button {
 
 .hero-fruits .fruit-icon,
 .hero-fruits svg {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
 }
 
 h1,
@@ -293,9 +293,49 @@ h1 {
 
 .fruit-icon,
 .fruit-icon svg {
-  width: 86%;
-  height: 86%;
+  width: 98%;
+  height: 98%;
   display: block;
+}
+
+.score-popup {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 8px rgba(40, 20, 8, 0.35);
+  animation: smoke-popup 0.9s ease-out forwards;
+}
+
+.score-popup.gain {
+  color: #fff6d2;
+}
+
+.score-popup.fail {
+  color: #ff3b30;
+}
+
+@keyframes smoke-popup {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.86);
+    filter: blur(1px);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -120%) scale(1.08);
+    filter: blur(3px);
+  }
 }
 
 .slice-half {
