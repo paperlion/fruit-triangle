@@ -47,6 +47,30 @@ test('axis-aligned and diagonal clears use side length and the diagonal multipli
   assert.equal(clearScore(diagonal, 5), 5 * 10 * 2 * 2);
 });
 
+test('same-kind vertices clear, and mixed-kind vertices fail', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'banana'));
+  fruits[0][0] = 'apple';
+  fruits[0][2] = 'apple';
+  fruits[2][0] = 'apple';
+  const same = evaluateSelection(mask, fruits, [
+    { x: 0, y: 0 },
+    { x: 2, y: 0 },
+    { x: 0, y: 2 },
+  ]);
+  assert.equal(same.ok, true);
+  assert.equal(same.eliminated.some((cell) => cell.x === 1 && cell.y === 1), true);
+  assert.equal(fruits[1][1], 'banana');
+
+  fruits[2][0] = 'kiwi';
+  const mixed = evaluateSelection(mask, fruits, [
+    { x: 0, y: 0 },
+    { x: 2, y: 0 },
+    { x: 0, y: 2 },
+  ]);
+  assert.equal(mixed.ok, false);
+});
+
 test('frozen fruit is covered but not cleared and does not count', () => {
   const mask = fullMask();
   const fruits = mask.map((row) => row.map(() => 'apple'));
@@ -97,20 +121,19 @@ test('shuffle keeps a frozen fruit in place and can restore a clearable triangle
   const ice = mask.map((row) => row.map(() => 0));
   fruits[4][4] = 'grape';
   ice[4][4] = 1;
+  fruits[0][0] = 'apple';
   fruits[0][1] = 'apple';
-  fruits[0][2] = 'banana';
-  fruits[0][3] = 'kiwi';
-  fruits[1][1] = 'blueberry';
+  fruits[1][0] = 'apple';
   assert.equal(hasScoringMove(mask, fruits, ice), true);
 
-  fruits[1][1] = null;
-  fruits[8][8] = 'blueberry';
+  fruits[1][0] = null;
+  fruits[8][8] = 'apple';
   assert.equal(hasScoringMove(mask, fruits, ice), false);
 
   const shuffled = shuffleFruits(mask, fruits, () => 0.4, ice);
   assert.equal(shuffled[4][4], 'grape');
   const kept = shuffled.flat().filter(Boolean).sort();
-  assert.deepEqual(kept, ['apple', 'banana', 'blueberry', 'grape', 'kiwi']);
+  assert.deepEqual(kept, ['apple', 'apple', 'apple', 'grape']);
 
   let seed = 17;
   const rng = () => {

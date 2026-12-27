@@ -52,7 +52,7 @@ test('cross products clear a point only when all three share a sign or are zero'
 test('valid clear counts every fruit whose grid point is inside or on the boundary', () => {
   const mask = maskFromRows(['####', '####', '####', '####']);
   const fruits = [
-    ['apple', 'orange', 'lemon', 'grape'],
+    ['apple', 'orange', 'lemon', 'apple'],
     ['peach', 'kiwi', 'apple', 'orange'],
     ['lemon', 'grape', 'peach', 'kiwi'],
     ['apple', 'orange', 'lemon', 'grape'],

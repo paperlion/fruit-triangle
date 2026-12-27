@@ -105,6 +105,10 @@ export function evaluateSelection(mask, fruits, selection, ice = emptyIce(mask))
   if (!isIsoscelesRightTriangle(a, b, c)) {
     return { ok: false, reason: '三颗水果必须组成等腰直角三角形' };
   }
+  const kind = fruits[a.y][a.x];
+  if (fruits[b.y][b.x] !== kind || fruits[c.y][c.x] !== kind) {
+    return { ok: false, reason: '三颗水果必须是同一种' };
+  }
   const covered = fruitsCoveredByTriangle(mask, fruits, a, b, c);
   const eliminated = covered.filter((cell) => !isFrozen(ice, cell));
   const frozenHits = covered.filter((cell) => isFrozen(ice, cell));
@@ -298,6 +302,8 @@ export function hasScoringMove(mask, fruits, ice = emptyIce(mask)) {
         const b = cells[j];
         const c = cells[k];
         if (!isIsoscelesRightTriangle(a, b, c)) continue;
+        const kind = fruits[a.y][a.x];
+        if (fruits[b.y][b.x] !== kind || fruits[c.y][c.x] !== kind) continue;
         if (fruitsClearedByTriangle(mask, fruits, a, b, c, ice).length > 0) return true;
       }
     }
