@@ -65,6 +65,7 @@ export function createEndlessSession(rng = Math.random) {
     kinds,
     protectedIce: [],
     stats: emptyStats(),
+    awardedTrophies: [],
     gameOver: false,
     endReason: null,
     noMoves: false,
@@ -81,6 +82,7 @@ export function cloneSession(session) {
     items: normalizeItems(session.items),
     kinds: session.kinds ? session.kinds.slice() : kindsForLevel(session.level || 1),
     protectedIce: (session.protectedIce || []).map((cell) => ({ ...cell })),
+    awardedTrophies: Array.isArray(session.awardedTrophies) ? session.awardedTrophies.slice() : [],
     stats: {
       ...emptyStats(),
       ...(session.stats || {}),

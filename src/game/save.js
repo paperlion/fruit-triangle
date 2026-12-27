@@ -2,6 +2,12 @@ import { EndlessModeConfig, kindsForLevel } from './EndlessModeConfig.js';
 import { FRUIT_TYPES } from './board.js';
 import { cloneSession, emptyStats } from './endless.js';
 import { normalizeItems } from './items.js';
+import {
+  applyTrophyAwards,
+  emptyTrophies,
+  normalizeAwarded,
+  normalizeTrophies,
+} from './trophies.js';
 
 const SAVE_KEY = 'fruit-triangle-save-v5';
 const RECORD_KEY = 'fruit-triangle-records-v1';
@@ -27,28 +33,57 @@ function isFullBoard(mask, fruits, ice) {
   ));
 }
 
+function emptyRecords() {
+  return { bestScore: 0, highestLevel: 1, trophies: emptyTrophies() };
+}
+
 export function loadRecords() {
   try {
     const raw = localStorage.getItem(RECORD_KEY);
-    if (!raw) return { bestScore: 0, highestLevel: 1 };
+    if (!raw) return emptyRecords();
     const data = JSON.parse(raw);
     return {
       bestScore: Number(data.bestScore) || 0,
       highestLevel: Number(data.highestLevel) || 1,
+      trophies: normalizeTrophies(data.trophies),
     };
   } catch {
-    return { bestScore: 0, highestLevel: 1 };
+    return emptyRecords();
   }
+}
+
+export function persistRecords(records) {
+  const next = {
+    bestScore: Number(records.bestScore) || 0,
+    highestLevel: Number(records.highestLevel) || 1,
+    trophies: normalizeTrophies(records.trophies),
+  };
+  localStorage.setItem(RECORD_KEY, JSON.stringify(next));
+  return next;
 }
 
 export function writeRecords(session) {
   const current = loadRecords();
-  const next = {
+  return persistRecords({
     bestScore: Math.max(current.bestScore, session.score || 0),
     highestLevel: Math.max(current.highestLevel, session.level || 1),
+    trophies: current.trophies,
+  });
+}
+
+export function awardSessionTrophies(session) {
+  const current = loadRecords();
+  const result = applyTrophyAwards(current, session);
+  const records = persistRecords({
+    bestScore: Math.max(current.bestScore, session?.score || 0),
+    highestLevel: Math.max(current.highestLevel, session?.level || 1),
+    trophies: result.records.trophies,
+  });
+  return {
+    records,
+    awardedTrophies: result.awardedTrophies,
+    gained: result.gained,
   };
-  localStorage.setItem(RECORD_KEY, JSON.stringify(next));
-  return next;
 }
 
 export function loadSave() {
@@ -72,10 +107,26 @@ export function clearSave() {
   localStorage.removeItem(SAVE_KEY);
 }
 
+export function patchSaveAwards(awardedTrophies) {
+  const save = loadSave();
+  if (!save) return null;
+  const reached = normalizeAwarded(awardedTrophies).filter((id) => {
+    const tier = { bronze: 100000, silver: 1000000, gold: 10000000 }[id];
+    return (Number(save.score) || 0) >= tier;
+  });
+  const next = {
+    ...save,
+    awardedTrophies: normalizeAwarded([...(save.awardedTrophies || []), ...reached]),
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+  return next;
+}
+
 export function writeSave(session) {
   const payload = {
     ...cloneSession(session),
     items: normalizeItems(session.items),
+    awardedTrophies: normalizeAwarded(session.awardedTrophies),
     savedAt: Date.now(),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -90,6 +141,7 @@ export function sessionFromSave(save) {
       kinds: save.kinds || kindsForLevel(save.level || 1),
       stats: save.stats || emptyStats(),
       items: normalizeItems(save.items),
+      awardedTrophies: normalizeAwarded(save.awardedTrophies),
     }),
     mode: 'endless',
   };

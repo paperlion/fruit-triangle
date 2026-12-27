@@ -1,7 +1,9 @@
-import magnifierUrl from './assets/magnifier.png';
-import bombUrl from './assets/bomb.png';
-import pistolUrl from './assets/pistol.png';
-import medkitUrl from './assets/medkit.png';
+import {
+  bombUrl,
+  magnifierUrl,
+  medkitUrl,
+  pistolUrl,
+} from './kitchenAssets.js';
 import crosshairUrl from './assets/crosshair.png';
 
 export function MagnifierIcon({ className = '' }) {
