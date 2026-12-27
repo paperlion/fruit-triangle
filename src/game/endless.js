@@ -1,5 +1,6 @@
 import {
   EndlessModeConfig,
+  itemMoveCost,
   kindsForLevel,
   levelForClears,
   refundForClear,
@@ -14,18 +15,20 @@ import {
   evaluateSelection,
   planGravity,
   planRefill,
+  randomFruit,
   shuffleFruits,
 } from './board.js';
 import {
-  addItem,
+  ClearSource,
   applyBomb,
+  applyPistol,
   defaultEndlessItems,
   itemCount,
   normalizeItems,
   rollItemDrop,
   spendItem,
 } from './items.js';
-import { hasValidTriangle } from './triangleSearch.js';
+import { getTriangleCache, hasValidTriangle } from './triangleSearch.js';
 
 export function emptyStats() {
   return {
@@ -35,8 +38,8 @@ export function emptyStats() {
     triangleScore: 0,
     largestClear: 0,
     highestSingleScore: 0,
-    itemsUsed: { magnifier: 0, bomb: 0, shuffle: 0 },
-    itemsGained: { magnifier: 0, bomb: 0, shuffle: 0 },
+    itemsUsed: { magnifier: 0, bomb: 0, pistol: 0, medkit: 0 },
+    itemsGained: { magnifier: 0, bomb: 0, pistol: 0, medkit: 0 },
     drops: 0,
     pity: 0,
     movesSpent: 0,
@@ -65,6 +68,7 @@ export function createEndlessSession(rng = Math.random) {
     gameOver: false,
     endReason: null,
     noMoves: false,
+    movesExhausted: false,
   };
 }
 
@@ -87,7 +91,9 @@ export function cloneSession(session) {
 }
 
 export function settleMoves(moves, refund) {
-  return Math.min(EndlessModeConfig.maxMoves, moves - 1 + refund);
+  const next = moves - 1 + refund;
+  if (EndlessModeConfig.medkitExceedsMoveCap && moves > EndlessModeConfig.maxMoves) return next;
+  return Math.min(EndlessModeConfig.maxMoves, next);
 }
 
 function iceCount(ice) {
@@ -165,7 +171,7 @@ export function settleBoardState(session, rng) {
 }
 
 function recordClear(session, eliminatedCount, score) {
-  const stats = {
+  return {
     ...session.stats,
     triangleClears: session.stats.triangleClears + 1,
     fruitCleared: session.stats.fruitCleared + eliminatedCount,
@@ -174,7 +180,27 @@ function recordClear(session, eliminatedCount, score) {
     largestClear: Math.max(session.stats.largestClear, eliminatedCount),
     highestSingleScore: Math.max(session.stats.highestSingleScore, score),
   };
-  return stats;
+}
+
+function recordItemClear(session, type, eliminatedCount, score) {
+  return {
+    ...session.stats,
+    fruitCleared: session.stats.fruitCleared + eliminatedCount,
+    largestClear: Math.max(session.stats.largestClear, eliminatedCount),
+    highestSingleScore: Math.max(session.stats.highestSingleScore, score),
+    itemsUsed: { ...session.stats.itemsUsed, [type]: (session.stats.itemsUsed[type] || 0) + 1 },
+    movesSpent: session.stats.movesSpent + itemMoveCost(type),
+  };
+}
+
+function canPayMoveCost(session, type) {
+  if (session.mode === 'test') return true;
+  return session.moves >= itemMoveCost(type);
+}
+
+function spendMoveCost(session, type) {
+  if (session.mode === 'test') return session.moves;
+  return session.moves - itemMoveCost(type);
 }
 
 export function applyTriangleClear(session, selection, rng = Math.random) {
@@ -225,39 +251,104 @@ export function applyTriangleClear(session, selection, rng = Math.random) {
     result,
     refund,
     drop,
+    source: ClearSource.Triangle,
     gravity: settled.gravity,
     refill: settled.refill,
     difficulty,
   };
 }
 
-export function applyBombUse(session, center, rng = Math.random) {
-  if (itemCount(session.items, 'bomb') <= 0) return { ok: false, session };
-  const blasted = applyBomb(session.mask, session.fruits, session.ice, center);
-  const spent = spendItem(session.items, 'bomb');
-  const protectedIce = [];
-  for (const cell of blasted.frozenHits) {
-    if (blasted.ice[cell.y][cell.x] === 0) protectedIce.push(cell);
-  }
+function finishItemClear(session, type, cleared, rng) {
+  const spent = spendItem(session.items, type);
+  if (!spent.spent) return { ok: false, session };
   let next = {
     ...session,
-    fruits: blasted.fruits,
-    ice: blasted.ice,
+    fruits: cleared.fruits,
+    ice: cleared.ice,
     items: spent.items,
-    score: session.score + blasted.score,
-    protectedIce,
-    stats: {
-      ...session.stats,
-      fruitCleared: session.stats.fruitCleared + blasted.eliminated.length,
-      largestClear: Math.max(session.stats.largestClear, blasted.eliminated.length),
-      highestSingleScore: Math.max(session.stats.highestSingleScore, blasted.score),
-      itemsUsed: { ...session.stats.itemsUsed, bomb: session.stats.itemsUsed.bomb + 1 },
-    },
+    score: session.score + cleared.score,
+    moves: spendMoveCost(session, type),
+    protectedIce: [],
+    stats: session.stats ? recordItemClear(session, type, cleared.eliminated.length, cleared.score) : session.stats,
   };
   const settled = settleBoardState(next, rng);
   next = settled.session;
   next = resolveNoMoves(next, rng).session;
-  return { ok: true, session: next, blasted, gravity: settled.gravity, refill: settled.refill };
+  return { ok: true, session: next, cleared, gravity: settled.gravity, refill: settled.refill };
+}
+
+export function applyBombUse(session, center, rng = Math.random) {
+  if (itemCount(session.items, 'bomb') <= 0) return { ok: false, session };
+  if (!canPayMoveCost(session, 'bomb')) return { ok: false, session, reason: 'moves' };
+  const blasted = applyBomb(session.mask, session.fruits, session.ice, center);
+  return { ...finishItemClear(session, 'bomb', blasted, rng), blasted };
+}
+
+export function applyPistolUse(session, target, rng = Math.random) {
+  if (itemCount(session.items, 'pistol') <= 0) return { ok: false, session };
+  if (!canPayMoveCost(session, 'pistol')) return { ok: false, session, reason: 'moves' };
+  const shot = applyPistol(session.mask, session.fruits, session.ice, target);
+  if (!shot.ok || shot.eliminated.length === 0) return { ok: false, session };
+  return { ...finishItemClear(session, 'pistol', shot, rng), shot };
+}
+
+function fillKinds(mask, kinds, rng) {
+  return mask.map((row) => row.map((cell) => (cell ? randomFruit(rng, kinds) : null)));
+}
+
+function placeLegalTriangle(session) {
+  const kinds = session.kinds || kindsForLevel(session.level || 1);
+  const kind = kinds[0];
+  for (const entry of getTriangleCache(session.mask.length)) {
+    const open = entry.vertices.every((point) => (
+      session.mask[point.y]?.[point.x] && !session.ice[point.y][point.x]
+    ));
+    if (!open) continue;
+    const fruits = session.mask.map((row, y) => row.map((cell, x) => (
+      cell ? kind : session.fruits[y][x]
+    )));
+    for (const point of entry.vertices) fruits[point.y][point.x] = kind;
+    if (hasValidTriangle(session.mask, fruits, session.ice)) return fruits;
+  }
+  return null;
+}
+
+export function refreshBoardFruits(session, rng = Math.random) {
+  const kinds = session.kinds || kindsForLevel(session.level || 1);
+  for (let attempt = 0; attempt < EndlessModeConfig.maxRefreshAttempts; attempt += 1) {
+    const fruits = fillKinds(session.mask, kinds, rng);
+    if (hasValidTriangle(session.mask, fruits, session.ice)) {
+      return { ok: true, fruits, fallback: false, attempts: attempt + 1 };
+    }
+  }
+  const fruits = placeLegalTriangle(session);
+  if (!fruits) return { ok: false, fruits: session.fruits, fallback: true, attempts: EndlessModeConfig.maxRefreshAttempts };
+  return { ok: true, fruits, fallback: true, attempts: EndlessModeConfig.maxRefreshAttempts };
+}
+
+export function applyMedkit(session, rng = Math.random) {
+  if (itemCount(session.items, 'medkit') <= 0) return { ok: false, session, reason: 'none' };
+  const refreshed = refreshBoardFruits(session, rng);
+  if (!refreshed.ok) return { ok: false, session, reason: 'refresh' };
+  const spent = spendItem(session.items, 'medkit');
+  if (!spent.spent) return { ok: false, session, reason: 'none' };
+  const gain = EndlessModeConfig.medkitMoveGain;
+  let next = {
+    ...session,
+    fruits: refreshed.fruits,
+    items: spent.items,
+    moves: session.mode === 'test' ? session.moves : session.moves + gain,
+    movesExhausted: false,
+    noMoves: false,
+    stats: session.stats
+      ? {
+        ...session.stats,
+        itemsUsed: { ...session.stats.itemsUsed, medkit: (session.stats.itemsUsed.medkit || 0) + 1 },
+      }
+      : session.stats,
+  };
+  next = resolveNoMoves(next, rng).session;
+  return { ok: true, session: next, gain, fallback: refreshed.fallback };
 }
 
 export function tryShuffleBoard(session, rng = Math.random) {
@@ -271,72 +362,61 @@ export function tryShuffleBoard(session, rng = Math.random) {
   return { ok: false, fruits: session.fruits, attempts: EndlessModeConfig.maxShuffleAttempts };
 }
 
-export function applyShuffleItem(session, rng = Math.random) {
-  if (itemCount(session.items, 'shuffle') <= 0) return { ok: false, session, reason: 'none' };
-  if (session.moves < 1) return { ok: false, session, reason: 'moves' };
-  const shuffled = tryShuffleBoard(session, rng);
-  if (!shuffled.ok) return { ok: false, session, reason: 'impossible' };
-  const spent = spendItem(session.items, 'shuffle');
-  let next = {
-    ...session,
-    fruits: shuffled.fruits,
-    items: spent.items,
-    moves: session.moves - 1,
-    noMoves: false,
-    stats: {
-      ...session.stats,
-      movesSpent: session.stats.movesSpent + 1,
-      itemsUsed: { ...session.stats.itemsUsed, shuffle: session.stats.itemsUsed.shuffle + 1 },
-    },
-  };
-  if (next.moves <= 0) {
-    next = endGame(next, 'moves');
-  }
-  return { ok: true, session: next, attempts: shuffled.attempts };
-}
-
-export function applyMagnifier(session) {
-  if (itemCount(session.items, 'magnifier') <= 0) return { ok: false, session };
-  return { ok: true, session };
-}
-
 export function spendMagnifier(session) {
   const spent = spendItem(session.items, 'magnifier');
   if (!spent.spent) return session;
   return {
     ...session,
     items: spent.items,
-    stats: {
-      ...session.stats,
-      itemsUsed: { ...session.stats.itemsUsed, magnifier: session.stats.itemsUsed.magnifier + 1 },
-    },
+    stats: session.stats
+      ? {
+        ...session.stats,
+        itemsUsed: { ...session.stats.itemsUsed, magnifier: (session.stats.itemsUsed.magnifier || 0) + 1 },
+      }
+      : session.stats,
   };
 }
 
 export function hasRescueItem(session) {
-  return itemCount(session.items, 'bomb') > 0 || itemCount(session.items, 'shuffle') > 0;
+  if (itemCount(session.items, 'medkit') > 0) return true;
+  if (session.moves < 1) return false;
+  return itemCount(session.items, 'bomb') > 0 || itemCount(session.items, 'pistol') > 0;
 }
 
 export function endGame(session, reason) {
   return {
     ...session,
     gameOver: true,
+    movesExhausted: false,
     endReason: reason,
     noMoves: false,
-    stats: {
-      ...session.stats,
-      endedAt: Date.now(),
-    },
+    stats: session.stats
+      ? { ...session.stats, endedAt: Date.now() }
+      : session.stats,
+  };
+}
+
+function holdForMedkit(session) {
+  return {
+    ...session,
+    gameOver: false,
+    movesExhausted: true,
+    noMoves: false,
+    endReason: null,
   };
 }
 
 export function resolveNoMoves(session, rng = Math.random) {
   if (session.gameOver) return { session, autoShuffled: false };
+  if (session.mode === 'test') return { session: { ...session, noMoves: false, movesExhausted: false }, autoShuffled: false };
   if (session.moves <= 0) {
+    if (itemCount(session.items, 'medkit') > 0) {
+      return { session: holdForMedkit(session), autoShuffled: false };
+    }
     return { session: endGame(session, 'moves'), autoShuffled: false };
   }
   if (hasValidTriangle(session.mask, session.fruits, session.ice)) {
-    return { session: { ...session, noMoves: false }, autoShuffled: false };
+    return { session: { ...session, noMoves: false, movesExhausted: false }, autoShuffled: false };
   }
   if (hasRescueItem(session)) {
     return { session: { ...session, noMoves: true }, autoShuffled: false };
@@ -358,10 +438,8 @@ export function resolveNoMoves(session, rng = Math.random) {
       movesSpent: session.stats.movesSpent + EndlessModeConfig.autoShuffleCost,
     },
   };
-  if (next.moves <= 0) next = endGame(next, 'moves');
+  if (next.moves <= 0) {
+    next = itemCount(next.items, 'medkit') > 0 ? holdForMedkit(next) : endGame(next, 'moves');
+  }
   return { session: next, autoShuffled: true };
-}
-
-export function giveTestItem(session, type) {
-  return addItem(session.items, type);
 }

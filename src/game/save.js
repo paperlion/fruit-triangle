@@ -3,7 +3,7 @@ import { FRUIT_TYPES } from './board.js';
 import { cloneSession, emptyStats } from './endless.js';
 import { normalizeItems } from './items.js';
 
-const SAVE_KEY = 'fruit-triangle-save-v4';
+const SAVE_KEY = 'fruit-triangle-save-v5';
 const RECORD_KEY = 'fruit-triangle-records-v1';
 const FRUIT_SET = new Set(FRUIT_TYPES);
 

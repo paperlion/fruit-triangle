@@ -1,6 +1,8 @@
 import magnifierUrl from './assets/magnifier.png';
 import bombUrl from './assets/bomb.png';
-import shuffleUrl from './assets/shuffle.png';
+import pistolUrl from './assets/pistol.png';
+import medkitUrl from './assets/medkit.png';
+import crosshairUrl from './assets/crosshair.png';
 
 export function MagnifierIcon({ className = '' }) {
   return (
@@ -29,15 +31,26 @@ export function BombIcon({ className = '', armed = false }) {
   );
 }
 
-export function ShuffleIcon({ className = '' }) {
+export function PistolIcon({ className = '' }) {
   return (
     <img
-      className={`item-icon shuffle-icon ${className}`.trim()}
-      src={shuffleUrl}
+      className={`item-icon pistol-icon ${className}`.trim()}
+      src={pistolUrl}
       alt=""
       draggable="false"
     />
   );
 }
 
-export { bombUrl, magnifierUrl, shuffleUrl };
+export function MedkitIcon({ className = '' }) {
+  return (
+    <img
+      className={`item-icon medkit-icon ${className}`.trim()}
+      src={medkitUrl}
+      alt=""
+      draggable="false"
+    />
+  );
+}
+
+export { bombUrl, magnifierUrl, pistolUrl, medkitUrl, crosshairUrl };

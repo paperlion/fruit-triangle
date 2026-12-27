@@ -10,23 +10,35 @@ import {
   planRefill,
 } from './board.js';
 import FruitIcon, { IceIcon } from './FruitIcon.jsx';
-import { BombIcon, MagnifierIcon, ShuffleIcon, bombUrl, shuffleUrl, magnifierUrl } from './ItemIcons.jsx';
+import {
+  BombIcon,
+  MagnifierIcon,
+  MedkitIcon,
+  PistolIcon,
+  bombUrl,
+  crosshairUrl,
+  magnifierUrl,
+  medkitUrl,
+  pistolUrl,
+} from './ItemIcons.jsx';
 import {
   ITEM_LABEL,
   addItem,
   applyBomb,
+  applyPistol,
   blastOffset,
   bombCells,
   isValidBombCell,
   itemCount,
   normalizeItems,
+  pistolTargets,
   rollItemDrop,
   spendItem,
 } from './items.js';
-import { EndlessModeConfig, itemCap, nextLevelClears } from './EndlessModeConfig.js';
+import { EndlessModeConfig, itemMoveCost, nextLevelClears } from './EndlessModeConfig.js';
 import {
   applyDifficulty,
-  applyShuffleItem,
+  applyMedkit,
   cloneSession,
   createEndlessSession,
   endGame,
@@ -82,10 +94,6 @@ function cellFromPoint(clientX, clientY) {
   return { x: Number(cell.dataset.x), y: Number(cell.dataset.y) };
 }
 
-function bombModeAfterReset(items) {
-  return itemCount(items, 'bomb') > 0 ? 'idle' : 'disabled';
-}
-
 function fruitCounts(fruits) {
   const counts = {};
   for (const row of fruits) {
@@ -95,6 +103,13 @@ function fruitCounts(fruits) {
     }
   }
   return counts;
+}
+
+function dropIconFor(item) {
+  if (item === 'bomb') return bombUrl;
+  if (item === 'pistol') return pistolUrl;
+  if (item === 'medkit') return medkitUrl;
+  return magnifierUrl;
 }
 
 export default function GameApp() {
@@ -113,13 +128,18 @@ export default function GameApp() {
   const [clearedKeys, setClearedKeys] = useState(() => new Set());
   const [pieces, setPieces] = useState([]);
   const [phase, setPhase] = useState('idle');
-  const [bombMode, setBombMode] = useState('disabled');
+  const [bombMode, setBombMode] = useState('idle');
+  const [pistolMode, setPistolMode] = useState('idle');
   const [dragPos, setDragPos] = useState(null);
+  const [dragKind, setDragKind] = useState(null);
   const [blastHover, setBlastHover] = useState(null);
+  const [pistolHover, setPistolHover] = useState(null);
   const [blast, setBlast] = useState(null);
+  const [shot, setShot] = useState(null);
   const [moveFloat, setMoveFloat] = useState(null);
   const [dropFly, setDropFly] = useState(null);
   const [banner, setBanner] = useState(null);
+  const [healFx, setHealFx] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
   const [testEditing, setTestEditing] = useState(true);
   const [testTool, setTestTool] = useState('ice');
@@ -129,14 +149,17 @@ export default function GameApp() {
   const runRef = useRef(0);
   const sessionRef = useRef(null);
   const busyRef = useRef(false);
-  const bombLock = useRef(false);
-  const bombModeRef = useRef('disabled');
-  const bombDrag = useRef(null);
+  const actionLock = useRef(false);
+  const bombModeRef = useRef('idle');
+  const pistolModeRef = useRef('idle');
+  const itemDrag = useRef(null);
   const skipItemClick = useRef(false);
   const detonateRef = useRef(null);
+  const shootRef = useRef(null);
   sessionRef.current = session;
   busyRef.current = busy;
   bombModeRef.current = bombMode;
+  pistolModeRef.current = pistolMode;
 
   useEffect(() => () => {
     runRef.current += 1;
@@ -147,26 +170,43 @@ export default function GameApp() {
 
   useEffect(() => {
     function onMove(event) {
-      const drag = bombDrag.current;
+      const drag = itemDrag.current;
+      const current = sessionRef.current;
+      if (pistolModeRef.current === 'armed' && !drag) {
+        const cell = cellFromPoint(event.clientX, event.clientY);
+        if (current && cell && current.fruits[cell.y]?.[cell.x]) setPistolHover(cell);
+        else setPistolHover(null);
+      }
       if (!drag) return;
       if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > DRAG_THRESHOLD) {
         drag.moved = true;
-        setBombMode('dragging');
-        bombModeRef.current = 'dragging';
         setSelection([]);
+        setDragKind(drag.type);
+        if (drag.type === 'bomb') {
+          setBombMode('dragging');
+          bombModeRef.current = 'dragging';
+        } else {
+          setPistolMode('dragging');
+          pistolModeRef.current = 'dragging';
+        }
       }
       if (!drag.moved) return;
       setDragPos({ x: event.clientX, y: event.clientY });
       const cell = cellFromPoint(event.clientX, event.clientY);
-      const current = sessionRef.current;
-      if (current && isValidBombCell(current.mask, cell)) setBlastHover(cell);
-      else setBlastHover(null);
+      if (drag.type === 'bomb') {
+        if (current && isValidBombCell(current.mask, cell)) setBlastHover(cell);
+        else setBlastHover(null);
+      } else if (current && cell && current.fruits[cell.y]?.[cell.x]) {
+        setPistolHover(cell);
+      } else {
+        setPistolHover(null);
+      }
     }
 
     function onUp(event) {
-      const drag = bombDrag.current;
+      const drag = itemDrag.current;
       if (!drag) return;
-      bombDrag.current = null;
+      itemDrag.current = null;
       if (!drag.moved) {
         setDragPos(null);
         setBlastHover(null);
@@ -175,21 +215,35 @@ export default function GameApp() {
       skipItemClick.current = true;
       const cell = cellFromPoint(event.clientX, event.clientY);
       const current = sessionRef.current;
-      clearBombFx();
-      if (current && isValidBombCell(current.mask, cell)) {
+      clearAimFx();
+      if (drag.type === 'bomb' && current && isValidBombCell(current.mask, cell)) {
         detonateRef.current?.(cell.x, cell.y);
         return;
       }
-      setBombMode(bombModeAfterReset(current?.items));
+      if (drag.type === 'pistol' && current && cell && current.fruits[cell.y]?.[cell.x]) {
+        shootRef.current?.(cell.x, cell.y);
+        return;
+      }
+      setBombMode('idle');
+      bombModeRef.current = 'idle';
+      setPistolMode('idle');
+      pistolModeRef.current = 'idle';
+    }
+
+    function onKey(event) {
+      if (event.key !== 'Escape') return;
+      cancelArmedItems();
     }
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
+    window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('keydown', onKey);
     };
   }, []);
 
@@ -209,25 +263,39 @@ export default function GameApp() {
     setHint(false);
   }
 
-  function clearBombFx() {
-    bombDrag.current = null;
+  function clearAimFx() {
+    itemDrag.current = null;
     setDragPos(null);
+    setDragKind(null);
     setBlastHover(null);
+    setPistolHover(null);
+  }
+
+  function cancelArmedItems() {
+    clearAimFx();
+    setBombMode('idle');
+    bombModeRef.current = 'idle';
+    setPistolMode('idle');
+    pistolModeRef.current = 'idle';
+    setSelection([]);
+    setTriangle(null);
+    clearHint();
   }
 
   function lockBoard() {
     busyRef.current = true;
-    bombLock.current = true;
+    actionLock.current = true;
     setBusy(true);
   }
 
-  function unlockBoard(items) {
+  function unlockBoard() {
     busyRef.current = false;
-    bombLock.current = false;
+    actionLock.current = false;
     setBusy(false);
-    const nextMode = bombModeAfterReset(items ?? sessionRef.current?.items);
-    bombModeRef.current = nextMode;
-    setBombMode(nextMode);
+    setBombMode('idle');
+    bombModeRef.current = 'idle';
+    setPistolMode('idle');
+    pistolModeRef.current = 'idle';
   }
 
   const selectedKeys = useMemo(
@@ -239,6 +307,12 @@ export default function GameApp() {
     if (!session || !blastHover) return new Set();
     return new Set(bombCells(session.mask, blastHover).map(cellKey));
   }, [session, blastHover]);
+
+  const pistolKeys = useMemo(() => {
+    if (!session || !pistolHover) return new Set();
+    const kind = session.fruits[pistolHover.y]?.[pistolHover.x];
+    return new Set(pistolTargets(session.mask, session.fruits, kind).map(cellKey));
+  }, [session, pistolHover]);
 
   function showBoard(nextSession) {
     setSession(nextSession);
@@ -258,8 +332,7 @@ export default function GameApp() {
   }
 
   async function animateSettle(baseSession, runId) {
-    let fruits = baseSession.fruits;
-    const gravity = planGravity(baseSession.mask, fruits, baseSession.ice);
+    const gravity = planGravity(baseSession.mask, baseSession.fruits, baseSession.ice);
     setPhase('fall');
     setPieces(gravity.moves.map((move, index) => ({
       id: `fall-${index}`,
@@ -279,16 +352,15 @@ export default function GameApp() {
       baseSession.ice,
       baseSession.kinds
     );
-    fruits = refill.fruits;
     setPhase('drop');
-    setPieces(piecesFromGrid(fruits).map((piece) => (
+    setPieces(piecesFromGrid(refill.fruits).map((piece) => (
       gravity.fruits[piece.y][piece.x]
         ? piece
         : { ...piece, id: `drop-${piece.x},${piece.y}`, fromY: -1.4 }
     )));
     await wait(timerRef, DROP_MS);
     if (runRef.current !== runId) return null;
-    return { ...baseSession, fruits };
+    return { ...baseSession, fruits: refill.fruits };
   }
 
   async function afterEndlessSettle(baseSession, runId, { triangleClear }) {
@@ -332,60 +404,60 @@ export default function GameApp() {
     setHint(false);
     setClearedKeys(new Set());
     setBlast(null);
+    setShot(null);
     setDropFly(null);
     setMoveFloat(null);
-    clearBombFx();
-    unlockBoard(next.items);
+    setHealFx(false);
+    clearAimFx();
+    unlockBoard();
     return next;
   }
 
-  async function settleAndMaybeShuffle(baseSession, gained, options = {}) {
+  async function settleAndMaybeShuffle(baseSession, options = {}) {
     const runId = runRef.current;
     const settled = await animateSettle(baseSession, runId);
     if (!settled) return;
-    const scored = { ...settled, score: settled.score + (options.alreadyScored ? 0 : gained) };
-    if (scored.mode === 'test') {
-      showBoard(scored);
+    if (settled.mode === 'test') {
+      showBoard(settled);
       setSelection([]);
       setTriangle(null);
       setHint(false);
       setClearedKeys(new Set());
       setBlast(null);
-      clearBombFx();
-      unlockBoard(scored.items);
+      setShot(null);
+      clearAimFx();
+      unlockBoard();
       return;
     }
-    await afterEndlessSettle(scored, runId, options);
+    await afterEndlessSettle(settled, runId, options);
   }
 
   async function openSession(nextSession) {
     const runId = runRef.current + 1;
     runRef.current = runId;
-    setSelection([]);
-    setTriangle(null);
-    setHint(false);
+    cancelArmedItems();
     setClearedKeys(new Set());
     setSettingsOpen(false);
     setPopup(null);
     setBlast(null);
+    setShot(null);
     setBanner(null);
     setDropFly(null);
     setMoveFloat(null);
-    clearBombFx();
+    setHealFx(false);
     setTestEditing(nextSession.mode === 'test');
     setScreen('play');
     const ready = { ...cloneSession(nextSession), items: normalizeItems(nextSession.items) };
     lockBoard();
     showBoard(ready);
-    setBombMode(bombModeAfterReset(ready.items));
-    if (ready.mode !== 'test' && !hasValidTriangle(ready.mask, ready.fruits, ready.ice)) {
+    if (ready.mode !== 'test' && (ready.moves <= 0 || !hasValidTriangle(ready.mask, ready.fruits, ready.ice))) {
       const resolved = resolveNoMoves(ready, Math.random);
       if (runRef.current !== runId) return;
       if (finishIfOver(resolved.session)) return;
       showBoard(resolved.session);
       if (resolved.session.noMoves) setBanner({ id: nextOverlayId(), text: 'No Available Moves' });
     }
-    unlockBoard(sessionRef.current?.items || ready.items);
+    unlockBoard();
   }
 
   function goMenu() {
@@ -393,18 +465,16 @@ export default function GameApp() {
     clearTimeout(timerRef.current);
     clearTimeout(hintTimer.current);
     busyRef.current = false;
-    bombLock.current = false;
+    actionLock.current = false;
     setBusy(false);
-    setTriangle(null);
-    setHint(false);
-    setSelection([]);
+    cancelArmedItems();
     setSettingsOpen(false);
     setClearedKeys(new Set());
     setPopup(null);
     setBlast(null);
+    setShot(null);
     setBanner(null);
-    clearBombFx();
-    setBombMode('disabled');
+    setHealFx(false);
     setPhase('idle');
     setSaveAvailable(hasSave());
     setRecords(loadRecords());
@@ -461,24 +531,27 @@ export default function GameApp() {
     const current = sessionRef.current;
     if (!current || busyRef.current) return;
     const added = addItem(current.items, item);
-    if (!added.added) {
-      showPopup(`${ITEM_LABEL[item]}已达上限 x${itemCap(item)}`, 'fail');
-      return;
-    }
-    const next = { ...current, items: added.items };
-    setSession(next);
-    if (item === 'bomb') setBombMode((mode) => (mode === 'disabled' ? 'idle' : mode));
+    setSession({ ...current, items: added.items });
+  }
+
+  function movesBlockPaidItem(current, type) {
+    return current.mode !== 'test' && current.moves < itemMoveCost(type);
   }
 
   function toggleSelect(x, y) {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
+    if (!current || busyRef.current || actionLock.current || current.gameOver) return;
     if (current.mode === 'test' && testEditing) {
       paintTestCell(x, y);
       return;
     }
+    if (current.movesExhausted) return;
     if (bombModeRef.current === 'armed') {
       detonateBomb(x, y);
+      return;
+    }
+    if (pistolModeRef.current === 'armed') {
+      shootPistol(x, y);
       return;
     }
     if (!current.mask[y][x] || !current.fruits[y][x] || current.ice[y][x]) return;
@@ -508,15 +581,14 @@ export default function GameApp() {
       await wait(timerRef, 900);
       if (runRef.current !== runId) return;
       setSelection([]);
-      unlockBoard(current.items);
+      unlockBoard();
       return;
     }
 
     const runId = runRef.current;
     lockBoard();
     clearHint();
-    clearBombFx();
-    setBombMode(bombModeAfterReset(current.items));
+    cancelArmedItems();
     setTriangle(nextSelection);
     setClearedKeys(new Set(result.eliminated.map(cellKey)));
     setPhase('slice');
@@ -549,7 +621,7 @@ export default function GameApp() {
         pity: drop.pity,
         drops: stats.drops + (drop.dropped ? 1 : 0),
         itemsGained: drop.dropped
-          ? { ...stats.itemsGained, [drop.dropped]: stats.itemsGained[drop.dropped] + 1 }
+          ? { ...stats.itemsGained, [drop.dropped]: (stats.itemsGained[drop.dropped] || 0) + 1 }
           : stats.itemsGained,
       };
       if (refund > 0) setMoveFloat({ id: nextOverlayId(), text: `+${refund} Moves` });
@@ -587,14 +659,15 @@ export default function GameApp() {
       score: current.score + gained,
     };
     setSession(scoredSession);
-    await settleAndMaybeShuffle(scoredSession, 0, { alreadyScored: true, triangleClear: current.mode !== 'test' });
+    await settleAndMaybeShuffle(scoredSession, { triangleClear: current.mode !== 'test' });
   }
 
   function useMagnifier() {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
+    if (!current || busyRef.current || actionLock.current || current.gameOver) return;
     if (itemCount(current.items, 'magnifier') <= 0) return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
+    cancelArmedItems();
     const found = findBestTriangle(current.mask, current.fruits, current.ice);
     if (!found) {
       showPopup('没有可提示的三角形', 'fail');
@@ -610,48 +683,44 @@ export default function GameApp() {
       setHint(false);
       setTriangle(null);
     }, HINT_MS);
-    clearBombFx();
-    setBombMode(bombModeAfterReset(next.items));
   }
 
-  async function useShuffle() {
+  async function useMedkit() {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
-    if (itemCount(current.items, 'shuffle') <= 0) return;
+    if (!current || busyRef.current || actionLock.current || current.gameOver) return;
+    if (itemCount(current.items, 'medkit') <= 0) return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
-    if (current.mode !== 'test' && current.moves < 1) {
-      showPopup('步数不足', 'fail');
-      return;
-    }
+    cancelArmedItems();
     lockBoard();
-    clearHint();
-    setTriangle(null);
     const runId = runRef.current;
-    const outcome = current.mode === 'test'
-      ? applyShuffleItem({ ...current, moves: Math.max(1, current.moves) }, Math.random)
-      : applyShuffleItem(current, Math.random);
+    setPhase('heal');
+    setHealFx(true);
+    const outcome = applyMedkit(current, Math.random);
     if (!outcome.ok) {
-      showPopup(outcome.reason === 'impossible' ? '无法洗出可消除棋盘' : '洗牌失败', 'fail');
-      unlockBoard(current.items);
+      showPopup('医疗箱无法刷新棋盘', 'fail');
+      setHealFx(false);
+      setPhase('idle');
+      unlockBoard();
       return;
     }
-    let next = outcome.session;
-    if (current.mode === 'test') {
-      next = { ...next, moves: current.moves, gameOver: false };
-    }
-    setPhase('shuffle');
-    setPieces(piecesFromGrid(next.fruits));
-    showBoard(next);
-    await wait(timerRef, SHUFFLE_MS);
-    if (runRef.current !== runId) return;
     if (current.mode !== 'test') {
-      const resolved = resolveNoMoves(next, Math.random);
-      next = resolved.session;
-      if (finishIfOver(next)) return;
+      setMoveFloat({ id: nextOverlayId(), text: `+${outcome.gain} Moves`, nearMoves: true });
     }
-    showBoard(next);
-    setBanner(next.noMoves ? { id: nextOverlayId(), text: 'No Available Moves' } : null);
-    unlockBoard(next.items);
+    await wait(timerRef, Math.round(EndlessModeConfig.medkitAnimationMs / 2));
+    if (runRef.current !== runId) return;
+    setPhase('refresh');
+    setPieces(piecesFromGrid(outcome.session.fruits));
+    showBoard({ ...outcome.session, fruits: current.fruits });
+    setPhase('refresh');
+    setPieces(piecesFromGrid(outcome.session.fruits));
+    await wait(timerRef, Math.round(EndlessModeConfig.medkitAnimationMs / 2));
+    if (runRef.current !== runId) return;
+    setHealFx(false);
+    setMoveFloat(null);
+    if (finishIfOver(outcome.session)) return;
+    showBoard(outcome.session);
+    setBanner(outcome.session.noMoves ? { id: nextOverlayId(), text: 'No Available Moves' } : null);
+    unlockBoard();
   }
 
   function onMagnifierClick() {
@@ -662,12 +731,12 @@ export default function GameApp() {
     useMagnifier();
   }
 
-  function onShuffleClick() {
+  function onMedkitClick() {
     if (skipItemClick.current) {
       skipItemClick.current = false;
       return;
     }
-    useShuffle();
+    useMedkit();
   }
 
   function onBombClick() {
@@ -676,50 +745,95 @@ export default function GameApp() {
       return;
     }
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
+    if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
     if (itemCount(current.items, 'bomb') <= 0) return;
+    if (movesBlockPaidItem(current, 'bomb')) {
+      showPopup('步数不足', 'fail');
+      return;
+    }
     if (bombModeRef.current === 'dragging' || bombModeRef.current === 'exploding') return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
     setSelection([]);
     clearHint();
     setTriangle(null);
+    setPistolMode('idle');
+    pistolModeRef.current = 'idle';
+    setPistolHover(null);
     const nextMode = bombModeRef.current === 'armed' ? 'idle' : 'armed';
     bombModeRef.current = nextMode;
     setBombMode(nextMode);
-    if (nextMode !== 'armed') clearBombFx();
+    if (nextMode !== 'armed') clearAimFx();
+  }
+
+  function onPistolClick() {
+    if (skipItemClick.current) {
+      skipItemClick.current = false;
+      return;
+    }
+    const current = sessionRef.current;
+    if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
+    if (itemCount(current.items, 'pistol') <= 0) return;
+    if (movesBlockPaidItem(current, 'pistol')) {
+      showPopup('步数不足', 'fail');
+      return;
+    }
+    if (pistolModeRef.current === 'dragging' || pistolModeRef.current === 'shooting') return;
+    if (current.mode === 'test' && testEditing) setTestEditing(false);
+    setSelection([]);
+    clearHint();
+    setTriangle(null);
+    setBombMode('idle');
+    bombModeRef.current = 'idle';
+    clearAimFx();
+    const nextMode = pistolModeRef.current === 'armed' ? 'idle' : 'armed';
+    pistolModeRef.current = nextMode;
+    setPistolMode(nextMode);
   }
 
   function onBombPointerDown(event) {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
-    if (itemCount(current.items, 'bomb') <= 0) return;
+    if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
+    if (itemCount(current.items, 'bomb') <= 0 || movesBlockPaidItem(current, 'bomb')) return;
     if (bombModeRef.current === 'exploding') return;
-    bombDrag.current = {
-      x: event.clientX,
-      y: event.clientY,
-      moved: false,
-    };
+    setPistolMode('idle');
+    pistolModeRef.current = 'idle';
+    itemDrag.current = { type: 'bomb', x: event.clientX, y: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function onPistolPointerDown(event) {
+    const current = sessionRef.current;
+    if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
+    if (itemCount(current.items, 'pistol') <= 0 || movesBlockPaidItem(current, 'pistol')) return;
+    if (pistolModeRef.current === 'shooting') return;
+    setBombMode('idle');
+    bombModeRef.current = 'idle';
+    itemDrag.current = { type: 'pistol', x: event.clientX, y: event.clientY, moved: false };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
   async function detonateBomb(x, y) {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current) return;
+    if (!current || busyRef.current || actionLock.current) return;
     if (itemCount(current.items, 'bomb') <= 0) return;
+    if (movesBlockPaidItem(current, 'bomb')) return;
     if (!isValidBombCell(current.mask, { x, y })) return;
     const runId = runRef.current;
     const blasted = applyBomb(current.mask, current.fruits, current.ice, { x, y });
     const spent = spendItem(current.items, 'bomb');
-    const protectedIce = blasted.frozenHits.filter((cell) => blasted.ice[cell.y][cell.x] === 0);
+    if (!spent.spent) return;
+    const moves = current.mode === 'test' ? current.moves : current.moves - itemMoveCost('bomb');
     lockBoard();
     clearHint();
-    clearBombFx();
+    clearAimFx();
     setSelection([]);
     setTriangle(null);
+    setPistolMode('idle');
+    pistolModeRef.current = 'idle';
     setBombMode('exploding');
     bombModeRef.current = 'exploding';
     setClearedKeys(new Set(blasted.eliminated.map(cellKey)));
-    setBlast({ x, y, keys: new Set(blasted.eliminated.map(cellKey)) });
+    setBlast({ x, y, keys: new Set(blasted.cells.map(cellKey)) });
     setPhase('explode');
     if (blasted.score > 0) showPopup(`+${blasted.score}`, 'gain');
     const stats = current.stats
@@ -728,16 +842,16 @@ export default function GameApp() {
         fruitCleared: current.stats.fruitCleared + blasted.eliminated.length,
         largestClear: Math.max(current.stats.largestClear, blasted.eliminated.length),
         highestSingleScore: Math.max(current.stats.highestSingleScore, blasted.score),
-        itemsUsed: { ...current.stats.itemsUsed, bomb: current.stats.itemsUsed.bomb + 1 },
+        itemsUsed: { ...current.stats.itemsUsed, bomb: (current.stats.itemsUsed.bomb || 0) + 1 },
+        movesSpent: current.stats.movesSpent + (current.mode === 'test' ? 0 : itemMoveCost('bomb')),
       }
       : current.stats;
     setSession({
       ...current,
       items: spent.items,
-      ice: blasted.ice,
+      moves,
       stats,
       score: current.score + blasted.score,
-      protectedIce,
     });
     await wait(timerRef, EXPLODE_MS);
     if (runRef.current !== runId) return;
@@ -749,12 +863,80 @@ export default function GameApp() {
       fruits: blasted.fruits,
       ice: blasted.ice,
       items: spent.items,
+      moves,
       stats,
       score: current.score + blasted.score,
-      protectedIce,
+      protectedIce: [],
     };
     setSession(next);
-    await settleAndMaybeShuffle(next, 0, { alreadyScored: true, triangleClear: false });
+    await settleAndMaybeShuffle(next, { triangleClear: false });
+  }
+
+  async function shootPistol(x, y) {
+    const current = sessionRef.current;
+    if (!current || busyRef.current || actionLock.current) return;
+    if (itemCount(current.items, 'pistol') <= 0) return;
+    if (movesBlockPaidItem(current, 'pistol')) return;
+    const shotResult = applyPistol(current.mask, current.fruits, current.ice, { x, y });
+    if (!shotResult.ok || shotResult.eliminated.length === 0) return;
+    const spent = spendItem(current.items, 'pistol');
+    if (!spent.spent) return;
+    const locked = shotResult.cells.map((cell) => ({ ...cell }));
+    const moves = current.mode === 'test' ? current.moves : current.moves - itemMoveCost('pistol');
+    const runId = runRef.current;
+    lockBoard();
+    clearHint();
+    clearAimFx();
+    setSelection([]);
+    setTriangle(null);
+    setBombMode('idle');
+    bombModeRef.current = 'idle';
+    setPistolMode('shooting');
+    pistolModeRef.current = 'shooting';
+    setClearedKeys(new Set(locked.map(cellKey)));
+    setShot({ x, y, keys: new Set(locked.map(cellKey)) });
+    setPhase('shoot');
+    if (shotResult.score > 0) showPopup(`+${shotResult.score}`, 'gain');
+    const stats = current.stats
+      ? {
+        ...current.stats,
+        fruitCleared: current.stats.fruitCleared + shotResult.eliminated.length,
+        largestClear: Math.max(current.stats.largestClear, shotResult.eliminated.length),
+        highestSingleScore: Math.max(current.stats.highestSingleScore, shotResult.score),
+        itemsUsed: { ...current.stats.itemsUsed, pistol: (current.stats.itemsUsed.pistol || 0) + 1 },
+        movesSpent: current.stats.movesSpent + (current.mode === 'test' ? 0 : itemMoveCost('pistol')),
+      }
+      : current.stats;
+    setSession({
+      ...current,
+      items: spent.items,
+      moves,
+      stats,
+      score: current.score + shotResult.score,
+    });
+    await wait(timerRef, EndlessModeConfig.pistolAnimationMs);
+    if (runRef.current !== runId) return;
+    setClearedKeys(new Set());
+    setShot(null);
+    setPieces(piecesFromGrid(shotResult.fruits));
+    const next = {
+      ...current,
+      fruits: shotResult.fruits,
+      ice: shotResult.ice,
+      items: spent.items,
+      moves,
+      stats,
+      score: current.score + shotResult.score,
+      protectedIce: [],
+    };
+    setSession(next);
+    await settleAndMaybeShuffle(next, { triangleClear: false });
+  }
+
+  function endFromPrompt() {
+    const current = sessionRef.current;
+    if (!current) return;
+    finishIfOver(endGame(current, 'moves'));
   }
 
   function handleSaveAndExit() {
@@ -764,6 +946,7 @@ export default function GameApp() {
   }
 
   detonateRef.current = detonateBomb;
+  shootRef.current = shootPistol;
 
   const debugStats = session && IS_DEV ? {
     ...searchStats(session.mask, session.fruits, session.ice),
@@ -808,12 +991,17 @@ export default function GameApp() {
             popup={popup}
             busy={busy}
             bombMode={bombMode}
+            pistolMode={pistolMode}
             dragPos={dragPos}
+            dragKind={dragKind}
             rangeKeys={rangeKeys}
+            pistolKeys={pistolKeys}
             blast={blast}
+            shot={shot}
             moveFloat={moveFloat}
             dropFly={dropFly}
             banner={banner}
+            healFx={healFx}
             debugOpen={debugOpen}
             debugStats={debugStats}
             settingsOpen={settingsOpen}
@@ -821,10 +1009,17 @@ export default function GameApp() {
             testTool={testTool}
             iceRow={iceRow}
             onToggle={toggleSelect}
+            onHoverCell={(cell) => {
+              if (pistolModeRef.current === 'armed' || pistolModeRef.current === 'dragging') setPistolHover(cell);
+            }}
             onMagnifierClick={onMagnifierClick}
             onBombClick={onBombClick}
-            onShuffleClick={onShuffleClick}
+            onPistolClick={onPistolClick}
+            onMedkitClick={onMedkitClick}
             onBombPointerDown={onBombPointerDown}
+            onPistolPointerDown={onPistolPointerDown}
+            onUseMedkit={useMedkit}
+            onEndRun={endFromPrompt}
             onOpenSettings={() => setSettingsOpen(true)}
             onCloseSettings={() => setSettingsOpen(false)}
             onSaveAndExit={handleSaveAndExit}
@@ -912,7 +1107,7 @@ function GameOverScreen({ session, records, onRestart, onMenu }) {
       <p>消除水果 {stats.fruitCleared || 0}</p>
       <p>最大消除 {stats.largestClear || 0}</p>
       <p>单次最高分 {stats.highestSingleScore || 0}</p>
-      <p>道具使用 镜{stats.itemsUsed?.magnifier || 0} 弹{stats.itemsUsed?.bomb || 0} 洗{stats.itemsUsed?.shuffle || 0}</p>
+      <p>道具使用 镜{stats.itemsUsed?.magnifier || 0} 弹{stats.itemsUsed?.bomb || 0} 枪{stats.itemsUsed?.pistol || 0} 药{stats.itemsUsed?.medkit || 0}</p>
       <p>用时 {duration} 秒</p>
       <p className="subtitle">{endReasonLabel(session.endReason)}</p>
       <div className="menu-actions">
@@ -935,12 +1130,17 @@ function PlayScreen({
   popup,
   busy,
   bombMode,
+  pistolMode,
   dragPos,
+  dragKind,
   rangeKeys,
+  pistolKeys,
   blast,
+  shot,
   moveFloat,
   dropFly,
   banner,
+  healFx,
   debugOpen,
   debugStats,
   settingsOpen,
@@ -948,10 +1148,15 @@ function PlayScreen({
   testTool,
   iceRow,
   onToggle,
+  onHoverCell,
   onMagnifierClick,
   onBombClick,
-  onShuffleClick,
+  onPistolClick,
+  onMedkitClick,
   onBombPointerDown,
+  onPistolPointerDown,
+  onUseMedkit,
+  onEndRun,
   onOpenSettings,
   onCloseSettings,
   onSaveAndExit,
@@ -969,10 +1174,13 @@ function PlayScreen({
   const items = normalizeItems(session.items);
   const bombArmed = bombMode === 'armed';
   const bombDragging = bombMode === 'dragging';
+  const pistolArmed = pistolMode === 'armed';
+  const pistolDragging = pistolMode === 'dragging';
   const exploding = phase === 'explode' || bombMode === 'exploding';
+  const shooting = phase === 'shoot' || pistolMode === 'shooting';
   const nextAt = nextLevelClears(session.triangleClears || 0);
   const lowMoves = !testing && session.moves <= EndlessModeConfig.lowMovesWarning;
-  const dropIcon = dropFly?.item === 'bomb' ? bombUrl : dropFly?.item === 'shuffle' ? shuffleUrl : magnifierUrl;
+  const paidLocked = !testing && session.moves < 1;
 
   return (
     <section className={`play-panel${testing ? ' testing' : ''}`}>
@@ -983,7 +1191,12 @@ function PlayScreen({
           {!testing && (
             <div className="hud-row">
               <span>等级 {session.level}</span>
-              <span className={lowMoves ? 'moves-low' : ''}>步数 {session.moves}</span>
+              <span className={`moves-readout${lowMoves ? ' moves-low' : ''}`}>
+                步数 {session.moves}
+                {moveFloat?.nearMoves && (
+                  <span key={moveFloat.id} className="move-float near-moves">{moveFloat.text}</span>
+                )}
+              </span>
               <span>下一级 {nextAt == null ? '—' : Math.max(0, nextAt - (session.triangleClears || 0))}</span>
             </div>
           )}
@@ -999,7 +1212,7 @@ function PlayScreen({
       </header>
 
       <div
-        className={`board-wrap phase-${phase}${bombArmed ? ' bomb-armed' : ''}${bombDragging ? ' bomb-dragging' : ''}`}
+        className={`board-wrap phase-${phase}${bombArmed ? ' bomb-armed' : ''}${bombDragging ? ' bomb-dragging' : ''}${pistolArmed || pistolDragging ? ' pistol-armed' : ''}`}
         style={{ '--cols': cols, '--rows': rows }}
       >
         <div className="board" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
@@ -1011,18 +1224,19 @@ function PlayScreen({
               if (!isCell) {
                 return <div key={key} className="cell hole" data-x={x} data-y={y} />;
               }
-              const bombTargeting = bombArmed || bombDragging;
-              const locked = busy || (frozen && !bombTargeting && !(testing && testEditing));
+              const aiming = bombArmed || bombDragging || pistolArmed || pistolDragging;
+              const locked = busy || session.movesExhausted || (frozen && !aiming && !(testing && testEditing));
               return (
                 <button
                   key={key}
                   type="button"
-                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}${rangeKeys.has(key) ? ' blast-range' : ''}`}
+                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}${rangeKeys.has(key) ? ' blast-range' : ''}${pistolKeys.has(key) ? ' pistol-range' : ''}`}
                   data-x={x}
                   data-y={y}
                   data-ice={session.ice[y][x]}
                   disabled={locked}
                   onClick={() => onToggle(x, y)}
+                  onPointerEnter={() => onHoverCell({ x, y })}
                   aria-label={`${FRUIT_LABEL[session.fruits[y][x]] || '空'} ${x},${y}${frozen ? ' 冰冻' : ''}`}
                 />
               );
@@ -1034,13 +1248,15 @@ function PlayScreen({
             const key = cellKey(piece);
             const slicing = phase === 'slice' && clearedKeys.has(key);
             const blasting = exploding && blast?.keys?.has(key);
+            const hitting = shooting && shot?.keys?.has(key);
+            const refreshing = phase === 'refresh';
             const offset = blasting ? blastOffset(piece, blast) : { dx: 0, dy: 0 };
             const falling = (piece.fromY != null && piece.fromY !== piece.y)
               || (piece.fromX != null && piece.fromX !== piece.x);
             return (
               <div
                 key={piece.id}
-                className={`fruit-piece${slicing ? ' slicing' : ''}${blasting ? ' blasting' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}`}
+                className={`fruit-piece${slicing ? ' slicing' : ''}${blasting ? ' blasting' : ''}${hitting ? ' shot' : ''}${refreshing ? ' refreshing' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}`}
                 style={{
                   '--x': piece.x,
                   '--y': piece.y,
@@ -1062,6 +1278,12 @@ function PlayScreen({
                     <span className="blast-chunk b"><FruitIcon type={piece.fruit} /></span>
                     <span className="blast-fruit"><FruitIcon type={piece.fruit} /></span>
                   </>
+                ) : hitting ? (
+                  <>
+                    <span className="shot-fruit"><FruitIcon type={piece.fruit} /></span>
+                    <span className="shot-shard a" />
+                    <span className="shot-shard b" />
+                  </>
                 ) : (
                   <FruitIcon type={piece.fruit} />
                 )}
@@ -1071,18 +1293,20 @@ function PlayScreen({
         </div>
         <div className="ice-layer">
           {session.ice.map((row, y) =>
-            row.map((damage, x) => (
-              damage ? (
+            row.map((damage, x) => {
+              const key = cellKey({ x, y });
+              const breaking = (exploding && blast?.keys?.has(key)) || (shooting && shot?.keys?.has(key));
+              return damage ? (
                 <div
                   key={`ice-${x},${y}`}
-                  className="ice-piece"
+                  className={`ice-piece${breaking ? ' shattering' : ''}`}
                   data-ice={damage}
                   style={{ '--x': x, '--y': y }}
                 >
                   <IceIcon damage={damage} />
                 </div>
-              ) : null
-            ))
+              ) : null;
+            })
           )}
         </div>
         {exploding && blast && (
@@ -1107,6 +1331,17 @@ function PlayScreen({
             </div>
           </div>
         )}
+        {shooting && shot && (
+          <div className="shot-layer">
+            <div className="shot-origin" style={{ '--x': shot.x, '--y': shot.y }}>
+              <span className="muzzle-flash" />
+              <span className="shot-recoil" />
+              <span className="bullet-tracer" />
+              <span className="hit-impact" />
+            </div>
+          </div>
+        )}
+        {healFx && <div className="heal-layer" aria-hidden="true" />}
         {triangle && (
           <svg className="triangle-overlay" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none">
             <polygon
@@ -1127,7 +1362,7 @@ function PlayScreen({
         {popup && (
           <div key={popup.id} className={`score-popup ${popup.kind}`} role="status">{popup.text}</div>
         )}
-        {moveFloat && (
+        {moveFloat && !moveFloat.nearMoves && (
           <div key={moveFloat.id} className="move-float">{moveFloat.text}</div>
         )}
         {banner && (
@@ -1151,12 +1386,12 @@ function PlayScreen({
         </button>
         <button
           type="button"
-          className={`item-slot filled bomb-slot${items.bomb <= 0 ? ' depleted' : ''}${bombArmed ? ' armed' : ''}${bombDragging ? ' dragging' : ''}`}
+          className={`item-slot filled bomb-slot${items.bomb <= 0 || paidLocked ? ' depleted' : ''}${bombArmed ? ' armed' : ''}${bombDragging ? ' dragging' : ''}`}
           data-slot="1"
           data-item="bomb"
           data-count={items.bomb}
           data-bomb-mode={bombMode}
-          disabled={busy || items.bomb <= 0}
+          disabled={busy || items.bomb <= 0 || paidLocked || session.movesExhausted}
           aria-label={`${ITEM_LABEL.bomb} x${items.bomb}`}
           onClick={onBombClick}
           onPointerDown={onBombPointerDown}
@@ -1166,25 +1401,45 @@ function PlayScreen({
         </button>
         <button
           type="button"
-          className={`item-slot filled${items.shuffle <= 0 ? ' depleted' : ''}`}
+          className={`item-slot filled pistol-slot${items.pistol <= 0 || paidLocked ? ' depleted' : ''}${pistolArmed ? ' armed' : ''}${pistolDragging ? ' dragging' : ''}`}
           data-slot="2"
-          data-item="shuffle"
-          data-count={items.shuffle}
-          disabled={busy || items.shuffle <= 0}
-          aria-label={`${ITEM_LABEL.shuffle} x${items.shuffle}`}
-          onClick={onShuffleClick}
+          data-item="pistol"
+          data-count={items.pistol}
+          data-pistol-mode={pistolMode}
+          disabled={busy || items.pistol <= 0 || paidLocked || session.movesExhausted}
+          aria-label={`${ITEM_LABEL.pistol} x${items.pistol}`}
+          onClick={onPistolClick}
+          onPointerDown={onPistolPointerDown}
         >
-          <ShuffleIcon />
-          <span className="item-count">x{items.shuffle}</span>
+          <PistolIcon />
+          <span className="item-count">x{items.pistol}</span>
         </button>
-        <div className="item-slot empty" data-slot="3" aria-label="空道具格 4" />
+        <button
+          type="button"
+          className={`item-slot filled${items.medkit <= 0 ? ' depleted' : ''}`}
+          data-slot="3"
+          data-item="medkit"
+          data-count={items.medkit}
+          disabled={busy || items.medkit <= 0}
+          aria-label={`${ITEM_LABEL.medkit} x${items.medkit}`}
+          onClick={onMedkitClick}
+        >
+          <MedkitIcon />
+          <span className="item-count">x{items.medkit}</span>
+        </button>
       </div>
 
-      {dragPos && (
-        <img className="bomb-follower" src={bombUrl} alt="" draggable="false" style={{ left: dragPos.x, top: dragPos.y }} />
+      {dragPos && dragKind === 'bomb' && (
+        <img className="item-follower" src={bombUrl} alt="" draggable="false" style={{ left: dragPos.x, top: dragPos.y }} />
+      )}
+      {dragPos && dragKind === 'pistol' && (
+        <img className="item-follower" src={pistolUrl} alt="" draggable="false" style={{ left: dragPos.x, top: dragPos.y }} />
+      )}
+      {(pistolArmed || pistolDragging) && dragPos && (
+        <img className="crosshair-follower" src={crosshairUrl} alt="" draggable="false" style={{ left: dragPos.x, top: dragPos.y }} />
       )}
       {dropFly && (
-        <img className="drop-fly" src={dropIcon} alt="" />
+        <img className="drop-fly" src={dropIconFor(dropFly.item)} alt="" />
       )}
 
       {debugOpen && debugStats && (
@@ -1237,7 +1492,23 @@ function PlayScreen({
           <div className="test-row">
             <button type="button" className="tool-btn" onClick={() => onGiveItem('magnifier')}>放入放大镜</button>
             <button type="button" className="tool-btn" onClick={() => onGiveItem('bomb')}>放入炸弹</button>
-            <button type="button" className="tool-btn" onClick={() => onGiveItem('shuffle')}>放入洗牌</button>
+            <button type="button" className="tool-btn" onClick={() => onGiveItem('pistol')}>放入手枪</button>
+            <button type="button" className="tool-btn" onClick={() => onGiveItem('medkit')}>放入医疗箱</button>
+          </div>
+        </div>
+      )}
+
+      {session.movesExhausted && !testing && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card">
+            <h2>步数用尽</h2>
+            <p>可以使用医疗箱继续，或结束本局。</p>
+            <div className="menu-actions">
+              <button type="button" className="btn primary" onClick={onUseMedkit} disabled={items.medkit <= 0 || busy}>
+                使用医疗箱
+              </button>
+              <button type="button" className="btn ghost" onClick={onEndRun}>结束游戏</button>
+            </div>
           </div>
         </div>
       )}

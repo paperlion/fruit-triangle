@@ -12,19 +12,26 @@ export const EndlessModeConfig = {
     { minCleared: 3, refund: 0 },
   ],
   items: {
-    magnifier: { start: 3, max: 5 },
-    bomb: { start: 1, max: 3 },
-    shuffle: { start: 1, max: 2 },
+    magnifier: { start: 3, moveCost: 0 },
+    bomb: { start: 1, moveCost: 1 },
+    pistol: { start: 1, moveCost: 1 },
+    medkit: { start: 0, moveCost: 0 },
   },
   dropBands: [
-    { minCleared: 40, magnifier: 0.20, bomb: 0.15, shuffle: 0.05, none: 0.60 },
-    { minCleared: 25, magnifier: 0.15, bomb: 0.08, shuffle: 0.02, none: 0.75 },
-    { minCleared: 15, magnifier: 0.10, bomb: 0.04, shuffle: 0.01, none: 0.85 },
-    { minCleared: 6, magnifier: 0.06, bomb: 0.015, shuffle: 0.005, none: 0.92 },
-    { minCleared: 3, magnifier: 0.03, bomb: 0.005, shuffle: 0, none: 0.965 },
+    { minCleared: 40, magnifier: 0.20, bomb: 0.12, pistol: 0.08, medkit: 0.04, none: 0.56 },
+    { minCleared: 25, magnifier: 0.15, bomb: 0.08, pistol: 0.04, medkit: 0.02, none: 0.71 },
+    { minCleared: 15, magnifier: 0.10, bomb: 0.04, pistol: 0.02, medkit: 0.01, none: 0.83 },
+    { minCleared: 6, magnifier: 0.06, bomb: 0.015, pistol: 0.01, medkit: 0.005, none: 0.91 },
+    { minCleared: 3, magnifier: 0.03, bomb: 0.005, pistol: 0.003, medkit: 0.002, none: 0.96 },
   ],
   pityClears: 20,
+  pityWeights: { magnifier: 0.50, bomb: 0.25, pistol: 0.20, medkit: 0.05 },
   bombRange: 1,
+  pistolAnimationMs: 640,
+  medkitMoveGain: 5,
+  medkitExceedsMoveCap: true,
+  medkitAnimationMs: 720,
+  maxRefreshAttempts: 24,
   levelInterval: 20,
   fruitUnlockOrder: ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'peach'],
   levels: [
@@ -81,14 +88,15 @@ export function nextLevelClears(triangleClears) {
   return next.minClears;
 }
 
-export function itemCap(type) {
-  return EndlessModeConfig.items[type]?.max ?? 0;
+export function itemMoveCost(type) {
+  return EndlessModeConfig.items[type]?.moveCost ?? 0;
 }
 
 export function startingItems() {
   return {
     magnifier: EndlessModeConfig.items.magnifier.start,
     bomb: EndlessModeConfig.items.bomb.start,
-    shuffle: EndlessModeConfig.items.shuffle.start,
+    pistol: EndlessModeConfig.items.pistol.start,
+    medkit: EndlessModeConfig.items.medkit.start,
   };
 }

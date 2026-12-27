@@ -1,5 +1,5 @@
 import { refundForClear } from './EndlessModeConfig.js';
-import { createEndlessSession, applyTriangleClear, applyBombUse, applyShuffleItem } from './endless.js';
+import { createEndlessSession, applyTriangleClear, applyBombUse, applyPistolUse, applyMedkit } from './endless.js';
 import { findAllValidTriangles, hasValidTriangle } from './triangleSearch.js';
 import { itemCount } from './items.js';
 
@@ -30,12 +30,19 @@ function choose(strategy, triangles, rng) {
 
 function rescue(session, rng) {
   if (hasValidTriangle(session.mask, session.fruits, session.ice)) return session;
-  if (itemCount(session.items, 'shuffle') > 0 && session.moves >= 1) {
-    const shuffled = applyShuffleItem(session, rng);
-    if (shuffled.ok) return shuffled.session;
+  if (session.movesExhausted && itemCount(session.items, 'medkit') > 0) {
+    const healed = applyMedkit(session, rng);
+    if (healed.ok) return healed.session;
   }
-  if (itemCount(session.items, 'bomb') > 0) {
+  if (itemCount(session.items, 'bomb') > 0 && session.moves >= 1) {
     return applyBombUse(session, { x: 4, y: 4 }, rng).session;
+  }
+  if (itemCount(session.items, 'pistol') > 0 && session.moves >= 1) {
+    return applyPistolUse(session, { x: 0, y: 0 }, rng).session;
+  }
+  if (itemCount(session.items, 'medkit') > 0) {
+    const healed = applyMedkit(session, rng);
+    if (healed.ok) return healed.session;
   }
   return session;
 }
@@ -47,8 +54,9 @@ function play(strategy, seed, turnCap = 400) {
   let noMoveEvents = 0;
   let fullMoveTurns = 0;
   while (!session.gameOver && turns < turnCap) {
-    session = rescue(session, rng);
-    if (session.gameOver) break;
+    if (session.movesExhausted) session = rescue(session, rng);
+    else session = rescue(session, rng);
+    if (session.gameOver || session.movesExhausted) break;
     const triangles = findAllValidTriangles(session.mask, session.fruits, session.ice);
     const pick = choose(strategy, triangles, rng);
     if (!pick) {
