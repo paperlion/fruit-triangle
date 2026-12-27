@@ -1,0 +1,367 @@
+import {
+  EndlessModeConfig,
+  kindsForLevel,
+  levelForClears,
+  refundForClear,
+} from './EndlessModeConfig.js';
+import {
+  applyIceHits,
+  cellKey,
+  clearCells,
+  cloneGrid,
+  createPlayableBoard,
+  emptyIce,
+  evaluateSelection,
+  planGravity,
+  planRefill,
+  shuffleFruits,
+} from './board.js';
+import {
+  addItem,
+  applyBomb,
+  defaultEndlessItems,
+  itemCount,
+  normalizeItems,
+  rollItemDrop,
+  spendItem,
+} from './items.js';
+import { hasValidTriangle } from './triangleSearch.js';
+
+export function emptyStats() {
+  return {
+    triangleClears: 0,
+    fruitCleared: 0,
+    triangleFruitCleared: 0,
+    triangleScore: 0,
+    largestClear: 0,
+    highestSingleScore: 0,
+    itemsUsed: { magnifier: 0, bomb: 0, shuffle: 0 },
+    itemsGained: { magnifier: 0, bomb: 0, shuffle: 0 },
+    drops: 0,
+    pity: 0,
+    movesSpent: 0,
+    movesRefunded: 0,
+    startedAt: Date.now(),
+  };
+}
+
+export function createEndlessSession(rng = Math.random) {
+  const size = EndlessModeConfig.boardSize;
+  const mask = Array.from({ length: size }, () => Array(size).fill(true));
+  const kinds = kindsForLevel(1);
+  return {
+    mode: 'endless',
+    score: 0,
+    moves: EndlessModeConfig.startMoves,
+    triangleClears: 0,
+    level: 1,
+    mask,
+    fruits: createPlayableBoard(mask, rng, 40, kinds),
+    ice: emptyIce(mask),
+    items: defaultEndlessItems(),
+    kinds,
+    protectedIce: [],
+    stats: emptyStats(),
+    gameOver: false,
+    endReason: null,
+    noMoves: false,
+  };
+}
+
+export function cloneSession(session) {
+  return {
+    ...session,
+    mask: cloneGrid(session.mask),
+    fruits: cloneGrid(session.fruits),
+    ice: cloneGrid(session.ice),
+    items: normalizeItems(session.items),
+    kinds: session.kinds ? session.kinds.slice() : kindsForLevel(session.level || 1),
+    protectedIce: (session.protectedIce || []).map((cell) => ({ ...cell })),
+    stats: {
+      ...emptyStats(),
+      ...(session.stats || {}),
+      itemsUsed: { ...emptyStats().itemsUsed, ...(session.stats?.itemsUsed || {}) },
+      itemsGained: { ...emptyStats().itemsGained, ...(session.stats?.itemsGained || {}) },
+    },
+  };
+}
+
+export function settleMoves(moves, refund) {
+  return Math.min(EndlessModeConfig.maxMoves, moves - 1 + refund);
+}
+
+function iceCount(ice) {
+  return ice.flat().filter(Boolean).length;
+}
+
+function gravityBlocked(mask, fruits, ice) {
+  const settled = planRefill(mask, planGravity(mask, fruits, ice).fruits, () => 0, ice).fruits;
+  return settled.some((row, y) => row.some((fruit, x) => mask[y][x] && !fruit));
+}
+
+function protectedSet(session) {
+  return new Set((session.protectedIce || []).map(cellKey));
+}
+
+export function spawnIceTowardTarget(session, rng, amount) {
+  const target = levelForClears(session.triangleClears).iceTarget;
+  let ice = cloneGrid(session.ice);
+  const blocked = protectedSet(session);
+  let added = 0;
+  let attempts = 0;
+  while (added < amount && iceCount(ice) < target && attempts < EndlessModeConfig.maxIceSpawnAttempts) {
+    attempts += 1;
+    const choices = [];
+    for (let y = 0; y < ice.length; y += 1) {
+      for (let x = 0; x < ice[y].length; x += 1) {
+        if (!session.mask[y][x] || ice[y][x]) continue;
+        if (blocked.has(`${x},${y}`)) continue;
+        choices.push({ x, y });
+      }
+    }
+    if (choices.length === 0) break;
+    const pick = choices[Math.floor(rng() * choices.length)];
+    const trial = cloneGrid(ice);
+    trial[pick.y][pick.x] = 1;
+    if (!hasValidTriangle(session.mask, session.fruits, trial)) continue;
+    if (gravityBlocked(session.mask, session.fruits, trial)) continue;
+    ice = trial;
+    added += 1;
+  }
+  return { ice, added };
+}
+
+export function applyDifficulty(session, rng) {
+  const previous = levelForClears(Math.max(0, session.triangleClears - 1));
+  const current = levelForClears(session.triangleClears);
+  const leveledUp = current.level > previous.level;
+  const kinds = kindsForLevel(current.level);
+  const unlockedKind = kinds.find((kind) => !(session.kinds || []).includes(kind)) || null;
+  let next = {
+    ...session,
+    level: current.level,
+    kinds,
+  };
+  let iceAdded = 0;
+  if (leveledUp) {
+    const burst = spawnIceTowardTarget(next, rng, EndlessModeConfig.levelUpIceAdd);
+    next = { ...next, ice: burst.ice };
+    iceAdded += burst.added;
+  }
+  const drip = spawnIceTowardTarget(next, rng, EndlessModeConfig.iceAfterClear);
+  next = { ...next, ice: drip.ice, protectedIce: [] };
+  iceAdded += drip.added;
+  return { session: next, leveledUp, unlockedKind, iceAdded, iceTarget: current.iceTarget };
+}
+
+export function settleBoardState(session, rng) {
+  const gravity = planGravity(session.mask, session.fruits, session.ice);
+  const refill = planRefill(session.mask, gravity.fruits, rng, session.ice, session.kinds);
+  return {
+    session: { ...session, fruits: refill.fruits },
+    gravity,
+    refill,
+  };
+}
+
+function recordClear(session, eliminatedCount, score) {
+  const stats = {
+    ...session.stats,
+    triangleClears: session.stats.triangleClears + 1,
+    fruitCleared: session.stats.fruitCleared + eliminatedCount,
+    triangleFruitCleared: (session.stats.triangleFruitCleared || 0) + eliminatedCount,
+    triangleScore: (session.stats.triangleScore || 0) + score,
+    largestClear: Math.max(session.stats.largestClear, eliminatedCount),
+    highestSingleScore: Math.max(session.stats.highestSingleScore, score),
+  };
+  return stats;
+}
+
+export function applyTriangleClear(session, selection, rng = Math.random) {
+  const result = evaluateSelection(session.mask, session.fruits, selection, session.ice);
+  if (!result.ok || result.eliminated.length === 0) {
+    return { ok: false, session, result };
+  }
+  const refund = refundForClear(result.eliminated.length);
+  const ice = applyIceHits(session.ice, result.frozenHits);
+  const protectedIce = [];
+  for (const cell of result.frozenHits) {
+    if (ice[cell.y][cell.x] === 0) protectedIce.push(cell);
+  }
+  const fruits = clearCells(session.fruits, result.eliminated);
+  const moves = settleMoves(session.moves, refund);
+  let next = {
+    ...session,
+    fruits,
+    ice,
+    score: session.score + result.score,
+    moves,
+    triangleClears: session.triangleClears + 1,
+    protectedIce,
+    stats: {
+      ...recordClear(session, result.eliminated.length, result.score),
+      movesSpent: session.stats.movesSpent + 1,
+      movesRefunded: session.stats.movesRefunded + refund,
+    },
+  };
+  const drop = rollItemDrop(next.items, result.eliminated.length, rng, next.stats.pity);
+  next.items = drop.items;
+  next.stats = {
+    ...next.stats,
+    pity: drop.pity,
+    drops: next.stats.drops + (drop.dropped ? 1 : 0),
+    itemsGained: drop.dropped
+      ? { ...next.stats.itemsGained, [drop.dropped]: next.stats.itemsGained[drop.dropped] + 1 }
+      : next.stats.itemsGained,
+  };
+  const settled = settleBoardState(next, rng);
+  next = settled.session;
+  const difficulty = applyDifficulty(next, rng);
+  next = difficulty.session;
+  next = resolveNoMoves(next, rng).session;
+  return {
+    ok: true,
+    session: next,
+    result,
+    refund,
+    drop,
+    gravity: settled.gravity,
+    refill: settled.refill,
+    difficulty,
+  };
+}
+
+export function applyBombUse(session, center, rng = Math.random) {
+  if (itemCount(session.items, 'bomb') <= 0) return { ok: false, session };
+  const blasted = applyBomb(session.mask, session.fruits, session.ice, center);
+  const spent = spendItem(session.items, 'bomb');
+  const protectedIce = [];
+  for (const cell of blasted.frozenHits) {
+    if (blasted.ice[cell.y][cell.x] === 0) protectedIce.push(cell);
+  }
+  let next = {
+    ...session,
+    fruits: blasted.fruits,
+    ice: blasted.ice,
+    items: spent.items,
+    score: session.score + blasted.score,
+    protectedIce,
+    stats: {
+      ...session.stats,
+      fruitCleared: session.stats.fruitCleared + blasted.eliminated.length,
+      largestClear: Math.max(session.stats.largestClear, blasted.eliminated.length),
+      highestSingleScore: Math.max(session.stats.highestSingleScore, blasted.score),
+      itemsUsed: { ...session.stats.itemsUsed, bomb: session.stats.itemsUsed.bomb + 1 },
+    },
+  };
+  const settled = settleBoardState(next, rng);
+  next = settled.session;
+  next = resolveNoMoves(next, rng).session;
+  return { ok: true, session: next, blasted, gravity: settled.gravity, refill: settled.refill };
+}
+
+export function tryShuffleBoard(session, rng = Math.random) {
+  let fruits = session.fruits;
+  for (let attempt = 0; attempt < EndlessModeConfig.maxShuffleAttempts; attempt += 1) {
+    fruits = shuffleFruits(session.mask, session.fruits, rng, session.ice);
+    if (hasValidTriangle(session.mask, fruits, session.ice)) {
+      return { ok: true, fruits, attempts: attempt + 1 };
+    }
+  }
+  return { ok: false, fruits: session.fruits, attempts: EndlessModeConfig.maxShuffleAttempts };
+}
+
+export function applyShuffleItem(session, rng = Math.random) {
+  if (itemCount(session.items, 'shuffle') <= 0) return { ok: false, session, reason: 'none' };
+  if (session.moves < 1) return { ok: false, session, reason: 'moves' };
+  const shuffled = tryShuffleBoard(session, rng);
+  if (!shuffled.ok) return { ok: false, session, reason: 'impossible' };
+  const spent = spendItem(session.items, 'shuffle');
+  let next = {
+    ...session,
+    fruits: shuffled.fruits,
+    items: spent.items,
+    moves: session.moves - 1,
+    noMoves: false,
+    stats: {
+      ...session.stats,
+      movesSpent: session.stats.movesSpent + 1,
+      itemsUsed: { ...session.stats.itemsUsed, shuffle: session.stats.itemsUsed.shuffle + 1 },
+    },
+  };
+  if (next.moves <= 0) {
+    next = endGame(next, 'moves');
+  }
+  return { ok: true, session: next, attempts: shuffled.attempts };
+}
+
+export function applyMagnifier(session) {
+  if (itemCount(session.items, 'magnifier') <= 0) return { ok: false, session };
+  return { ok: true, session };
+}
+
+export function spendMagnifier(session) {
+  const spent = spendItem(session.items, 'magnifier');
+  if (!spent.spent) return session;
+  return {
+    ...session,
+    items: spent.items,
+    stats: {
+      ...session.stats,
+      itemsUsed: { ...session.stats.itemsUsed, magnifier: session.stats.itemsUsed.magnifier + 1 },
+    },
+  };
+}
+
+export function hasRescueItem(session) {
+  return itemCount(session.items, 'bomb') > 0 || itemCount(session.items, 'shuffle') > 0;
+}
+
+export function endGame(session, reason) {
+  return {
+    ...session,
+    gameOver: true,
+    endReason: reason,
+    noMoves: false,
+    stats: {
+      ...session.stats,
+      endedAt: Date.now(),
+    },
+  };
+}
+
+export function resolveNoMoves(session, rng = Math.random) {
+  if (session.gameOver) return { session, autoShuffled: false };
+  if (session.moves <= 0) {
+    return { session: endGame(session, 'moves'), autoShuffled: false };
+  }
+  if (hasValidTriangle(session.mask, session.fruits, session.ice)) {
+    return { session: { ...session, noMoves: false }, autoShuffled: false };
+  }
+  if (hasRescueItem(session)) {
+    return { session: { ...session, noMoves: true }, autoShuffled: false };
+  }
+  if (session.moves < EndlessModeConfig.autoShuffleCost) {
+    return { session: endGame({ ...session, noMoves: true }, 'no-moves-for-shuffle'), autoShuffled: false };
+  }
+  const shuffled = tryShuffleBoard(session, rng);
+  if (!shuffled.ok) {
+    return { session: endGame({ ...session, noMoves: true }, 'no-valid-board'), autoShuffled: false };
+  }
+  let next = {
+    ...session,
+    fruits: shuffled.fruits,
+    moves: session.moves - EndlessModeConfig.autoShuffleCost,
+    noMoves: false,
+    stats: {
+      ...session.stats,
+      movesSpent: session.stats.movesSpent + EndlessModeConfig.autoShuffleCost,
+    },
+  };
+  if (next.moves <= 0) next = endGame(next, 'moves');
+  return { session: next, autoShuffled: true };
+}
+
+export function giveTestItem(session, type) {
+  return addItem(session.items, type);
+}

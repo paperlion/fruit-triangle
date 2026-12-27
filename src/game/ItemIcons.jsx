@@ -1,5 +1,6 @@
 import magnifierUrl from './assets/magnifier.png';
 import bombUrl from './assets/bomb.png';
+import shuffleUrl from './assets/shuffle.png';
 
 export function MagnifierIcon({ className = '' }) {
   return (
@@ -28,4 +29,15 @@ export function BombIcon({ className = '', armed = false }) {
   );
 }
 
-export { bombUrl, magnifierUrl };
+export function ShuffleIcon({ className = '' }) {
+  return (
+    <img
+      className={`item-icon shuffle-icon ${className}`.trim()}
+      src={shuffleUrl}
+      alt=""
+      draggable="false"
+    />
+  );
+}
+
+export { bombUrl, magnifierUrl, shuffleUrl };

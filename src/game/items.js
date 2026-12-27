@@ -1,21 +1,32 @@
+import {
+  EndlessModeConfig,
+  dropBandForClear,
+  itemCap,
+  startingItems,
+} from './EndlessModeConfig.js';
+import { applyIceHits } from './board.js';
+
 export const ITEM_SLOT_COUNT = 4;
-export const ITEM_DROP_CHANCE = 0.12;
-export const ITEM_CAP = 3;
-export const DROPPABLE_ITEMS = ['magnifier', 'bomb'];
+export const DROPPABLE_ITEMS = ['magnifier', 'bomb', 'shuffle'];
 
 export const ITEM_LABEL = {
   magnifier: '放大镜',
   bomb: '炸弹',
+  shuffle: '洗牌',
 };
 
 export function emptyItems() {
-  return { magnifier: 0, bomb: 0 };
+  return { magnifier: 0, bomb: 0, shuffle: 0 };
 }
 
-function clampCount(value) {
+export function defaultEndlessItems() {
+  return startingItems();
+}
+
+function clampCount(value, type) {
   const count = Number(value);
   if (!Number.isFinite(count) || count <= 0) return 0;
-  return Math.min(ITEM_CAP, Math.floor(count));
+  return Math.min(itemCap(type), Math.floor(count));
 }
 
 export function normalizeItems(items) {
@@ -23,20 +34,16 @@ export function normalizeItems(items) {
   if (!items) return next;
   if (Array.isArray(items)) {
     for (const item of items) {
-      if (item === 'magnifier' || item === 'bomb') next[item] += 1;
-      else if (item && typeof item === 'object') {
-        if (item.type === 'magnifier' || item.type === 'bomb') {
-          next[item.type] += clampCount(item.count ?? 1);
-        }
+      if (DROPPABLE_ITEMS.includes(item)) next[item] += 1;
+      else if (item && typeof item === 'object' && DROPPABLE_ITEMS.includes(item.type)) {
+        next[item.type] += clampCount(item.count ?? 1, item.type);
       }
     }
-    next.magnifier = clampCount(next.magnifier);
-    next.bomb = clampCount(next.bomb);
+    for (const type of DROPPABLE_ITEMS) next[type] = clampCount(next[type], type);
     return next;
   }
   if (typeof items === 'object') {
-    next.magnifier = clampCount(items.magnifier);
-    next.bomb = clampCount(items.bomb);
+    for (const type of DROPPABLE_ITEMS) next[type] = clampCount(items[type], type);
   }
   return next;
 }
@@ -46,7 +53,7 @@ export function itemCount(items, type) {
 }
 
 export function canHoldItem(items, type) {
-  return DROPPABLE_ITEMS.includes(type) && itemCount(items, type) < ITEM_CAP;
+  return DROPPABLE_ITEMS.includes(type) && itemCount(items, type) < itemCap(type);
 }
 
 export function addItem(items, type) {
@@ -65,24 +72,52 @@ export function spendItem(items, type) {
   return { items: next, spent: true };
 }
 
+export function itemsAtCap(items) {
+  return DROPPABLE_ITEMS.every((type) => !canHoldItem(items, type));
+}
+
 /**
- * After a successful clear, drop one item with a 12% chance.
- * Magnifier and bomb are equally likely. A drop is kept only when that item
- * is still under the count cap. Slots 3 and 4 stay empty.
+ * One mutually exclusive roll after a successful triangle clear.
+ * If the rolled item is at cap, the reward is void and is not converted.
  */
-export function rollItemDrop(items, rng = Math.random) {
+export function rollItemDrop(items, clearedCount, rng = Math.random, pity = 0) {
   const next = normalizeItems(items);
-  if (rng() >= ITEM_DROP_CHANCE) return { items: next, dropped: null };
-  const dropped = rng() < 0.5 ? 'magnifier' : 'bomb';
-  if (!canHoldItem(next, dropped)) return { items: next, dropped: null };
-  next[dropped] += 1;
-  return { items: next, dropped };
+  const available = DROPPABLE_ITEMS.filter((type) => canHoldItem(next, type));
+  if (available.length === 0) {
+    return { items: next, dropped: null, pity, fromPity: false };
+  }
+  if (pity >= EndlessModeConfig.pityClears) {
+    const dropped = available[Math.floor(rng() * available.length)];
+    next[dropped] += 1;
+    return { items: next, dropped, pity: 0, fromPity: true };
+  }
+
+  const band = dropBandForClear(clearedCount);
+  const roll = rng();
+  let cursor = 0;
+  let picked = null;
+  for (const type of DROPPABLE_ITEMS) {
+    cursor += band[type] || 0;
+    if (roll < cursor) {
+      picked = type;
+      break;
+    }
+  }
+  if (!picked) {
+    return { items: next, dropped: null, pity: pity + 1, fromPity: false };
+  }
+  if (!canHoldItem(next, picked)) {
+    return { items: next, dropped: null, pity: pity + 1, fromPity: false };
+  }
+  next[picked] += 1;
+  return { items: next, dropped: picked, pity: 0, fromPity: false };
 }
 
 export function bombCells(mask, center) {
   const cells = [];
-  for (let y = center.y - 1; y <= center.y + 1; y += 1) {
-    for (let x = center.x - 1; x <= center.x + 1; x += 1) {
+  const range = EndlessModeConfig.bombRange;
+  for (let y = center.y - range; y <= center.y + range; y += 1) {
+    for (let x = center.x - range; x <= center.x + range; x += 1) {
       if (!mask[y]?.[x]) continue;
       cells.push({ x, y });
     }
@@ -95,24 +130,33 @@ export function isValidBombCell(mask, cell) {
 }
 
 /**
- * Bomb clears have no triangle side length, so each destroyed unfrozen fruit scores 10.
- * Iced fruit and the ice on that cell are destroyed and do not add score.
+ * Bomb clears unfrozen fruit in range and applies one ice hit to iced cells.
+ * Ice is not destroyed outright. Score is 10 per cleared fruit.
  */
 export function applyBomb(mask, fruits, ice, center) {
   const cells = bombCells(mask, center);
   const nextFruits = fruits.map((row) => row.slice());
-  const nextIce = ice.map((row) => row.slice());
+  const frozenHits = [];
+  const eliminated = [];
   let scored = 0;
   for (const cell of cells) {
-    if (nextFruits[cell.y][cell.x] && !nextIce[cell.y][cell.x]) scored += 1;
-    nextFruits[cell.y][cell.x] = null;
-    nextIce[cell.y][cell.x] = 0;
+    if (ice[cell.y][cell.x]) {
+      frozenHits.push(cell);
+      continue;
+    }
+    if (nextFruits[cell.y][cell.x]) {
+      nextFruits[cell.y][cell.x] = null;
+      eliminated.push(cell);
+      scored += 1;
+    }
   }
   return {
     fruits: nextFruits,
-    ice: nextIce,
+    ice: applyIceHits(ice, frozenHits),
     cells,
-    score: scored * 10,
+    eliminated,
+    frozenHits,
+    score: scored * EndlessModeConfig.baseScore,
   };
 }
 

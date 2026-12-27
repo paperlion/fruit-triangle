@@ -3,20 +3,15 @@ import {
   FRUIT_LABEL,
   FRUIT_TYPES,
   applyIceHits,
-  applyScoreFreezes,
   cellKey,
   clearCells,
   evaluateSelection,
-  findLargestClearTriangle,
-  hasScoringMove,
   planGravity,
   planRefill,
-  shuffleFruits,
 } from './board.js';
 import FruitIcon, { IceIcon } from './FruitIcon.jsx';
-import { BombIcon, MagnifierIcon, bombUrl } from './ItemIcons.jsx';
+import { BombIcon, MagnifierIcon, ShuffleIcon, bombUrl, shuffleUrl, magnifierUrl } from './ItemIcons.jsx';
 import {
-  ITEM_CAP,
   ITEM_LABEL,
   addItem,
   applyBomb,
@@ -28,8 +23,29 @@ import {
   rollItemDrop,
   spendItem,
 } from './items.js';
-import { createEndlessSession, createTestSession, sessionBoardLabel } from './levels.js';
-import { hasSave, loadSave, sessionFromSave, writeSave } from './save.js';
+import { EndlessModeConfig, itemCap, nextLevelClears } from './EndlessModeConfig.js';
+import {
+  applyDifficulty,
+  applyShuffleItem,
+  cloneSession,
+  createEndlessSession,
+  endGame,
+  resolveNoMoves,
+  settleMoves,
+  spendMagnifier,
+} from './endless.js';
+import { findBestTriangle, hasValidTriangle, searchStats } from './triangleSearch.js';
+import { createTestSession, sessionBoardLabel } from './levels.js';
+import {
+  clearSave,
+  hasSave,
+  loadRecords,
+  loadSave,
+  sessionFromSave,
+  writeRecords,
+  writeSave,
+} from './save.js';
+import { refundForClear } from './EndlessModeConfig.js';
 
 const SLICE_MS = 820;
 const FALL_MS = 420;
@@ -38,16 +54,9 @@ const SHUFFLE_MS = 560;
 const HINT_MS = 3000;
 const EXPLODE_MS = 920;
 const DRAG_THRESHOLD = 8;
-
-function cloneSession(session) {
-  return {
-    ...session,
-    mask: session.mask.map((row) => row.slice()),
-    fruits: session.fruits.map((row) => row.slice()),
-    ice: session.ice.map((row) => row.slice()),
-    items: normalizeItems(session.items),
-  };
-}
+const LEVEL_MS = 1200;
+const FLY_MS = 700;
+const IS_DEV = Boolean(import.meta.env?.DEV);
 
 function wait(timerRef, ms) {
   return new Promise((resolve) => {
@@ -77,9 +86,21 @@ function bombModeAfterReset(items) {
   return itemCount(items, 'bomb') > 0 ? 'idle' : 'disabled';
 }
 
+function fruitCounts(fruits) {
+  const counts = {};
+  for (const row of fruits) {
+    for (const fruit of row) {
+      if (!fruit) continue;
+      counts[fruit] = (counts[fruit] || 0) + 1;
+    }
+  }
+  return counts;
+}
+
 export default function GameApp() {
   const [screen, setScreen] = useState('menu');
   const [saveAvailable, setSaveAvailable] = useState(() => hasSave());
+  const [records, setRecords] = useState(() => loadRecords());
   const [session, setSession] = useState(null);
   const [selection, setSelection] = useState([]);
   const [popup, setPopup] = useState(null);
@@ -96,10 +117,15 @@ export default function GameApp() {
   const [dragPos, setDragPos] = useState(null);
   const [blastHover, setBlastHover] = useState(null);
   const [blast, setBlast] = useState(null);
+  const [moveFloat, setMoveFloat] = useState(null);
+  const [dropFly, setDropFly] = useState(null);
+  const [banner, setBanner] = useState(null);
+  const [debugOpen, setDebugOpen] = useState(false);
   const [testEditing, setTestEditing] = useState(true);
   const [testTool, setTestTool] = useState('ice');
   const [iceRow, setIceRow] = useState(4);
   const timerRef = useRef(null);
+  const overlaySeq = useRef(0);
   const runRef = useRef(0);
   const sessionRef = useRef(null);
   const busyRef = useRef(false);
@@ -167,9 +193,14 @@ export default function GameApp() {
     };
   }, []);
 
+  function nextOverlayId() {
+    overlaySeq.current += 1;
+    return overlaySeq.current;
+  }
+
   function showPopup(text, kind) {
     clearTimeout(popupTimer.current);
-    setPopup({ id: Date.now(), text, kind });
+    setPopup({ id: nextOverlayId(), text, kind });
     popupTimer.current = setTimeout(() => setPopup(null), 900);
   }
 
@@ -211,12 +242,22 @@ export default function GameApp() {
 
   function showBoard(nextSession) {
     setSession(nextSession);
+    sessionRef.current = nextSession;
     setPieces(piecesFromGrid(nextSession.fruits));
     setPhase('idle');
   }
 
-  async function settleAndMaybeShuffle(baseSession, gained) {
-    const runId = runRef.current;
+  function finishIfOver(nextSession) {
+    if (!nextSession?.gameOver) return false;
+    writeRecords(nextSession);
+    clearSave();
+    setRecords(loadRecords());
+    showBoard(nextSession);
+    setScreen('over');
+    return true;
+  }
+
+  async function animateSettle(baseSession, runId) {
     let fruits = baseSession.fruits;
     const gravity = planGravity(baseSession.mask, fruits, baseSession.ice);
     setPhase('fall');
@@ -229,9 +270,15 @@ export default function GameApp() {
       fromY: move.from.y,
     })));
     await wait(timerRef, FALL_MS);
-    if (runRef.current !== runId) return;
+    if (runRef.current !== runId) return null;
 
-    const refill = planRefill(baseSession.mask, gravity.fruits, Math.random, baseSession.ice);
+    const refill = planRefill(
+      baseSession.mask,
+      gravity.fruits,
+      Math.random,
+      baseSession.ice,
+      baseSession.kinds
+    );
     fruits = refill.fruits;
     setPhase('drop');
     setPieces(piecesFromGrid(fruits).map((piece) => (
@@ -240,27 +287,75 @@ export default function GameApp() {
         : { ...piece, id: `drop-${piece.x},${piece.y}`, fromY: -1.4 }
     )));
     await wait(timerRef, DROP_MS);
-    if (runRef.current !== runId) return;
+    if (runRef.current !== runId) return null;
+    return { ...baseSession, fruits };
+  }
 
-    if (baseSession.mode !== 'test') {
-      fruits = await shuffleUntilClearable(baseSession.mask, fruits, baseSession.ice, runId);
-      if (runRef.current !== runId) return;
+  async function afterEndlessSettle(baseSession, runId, { triangleClear }) {
+    let next = baseSession;
+    if (triangleClear) {
+      const difficulty = applyDifficulty(next, Math.random);
+      next = difficulty.session;
+      if (difficulty.leveledUp || difficulty.unlockedKind || difficulty.iceAdded) {
+        setBanner({
+          id: nextOverlayId(),
+          text: difficulty.leveledUp
+            ? `Level Up  Lv${next.level}`
+            : difficulty.unlockedKind
+              ? `新水果 ${FRUIT_LABEL[difficulty.unlockedKind]}`
+              : '冰块增加',
+        });
+        showBoard(next);
+        await wait(timerRef, LEVEL_MS);
+        if (runRef.current !== runId) return null;
+        setBanner(null);
+      }
     }
-
-    const previousScore = baseSession.score;
-    const score = previousScore + gained;
-    const ice = baseSession.mode === 'test'
-      ? baseSession.ice
-      : applyScoreFreezes(baseSession.ice, previousScore, score);
-    const nextSession = { ...baseSession, fruits, score, ice };
-    showBoard(nextSession);
+    const resolved = resolveNoMoves(next, Math.random);
+    next = resolved.session;
+    if (next.noMoves) {
+      setBanner({ id: nextOverlayId(), text: 'No Available Moves' });
+    } else if (!resolved.session.gameOver) {
+      setBanner(null);
+    }
+    if (resolved.autoShuffled) {
+      setPhase('shuffle');
+      setPieces(piecesFromGrid(next.fruits));
+      showBoard(next);
+      await wait(timerRef, SHUFFLE_MS);
+      if (runRef.current !== runId) return null;
+    }
+    if (finishIfOver(next)) return next;
+    showBoard(next);
     setSelection([]);
     setTriangle(null);
     setHint(false);
     setClearedKeys(new Set());
     setBlast(null);
+    setDropFly(null);
+    setMoveFloat(null);
     clearBombFx();
-    unlockBoard(nextSession.items);
+    unlockBoard(next.items);
+    return next;
+  }
+
+  async function settleAndMaybeShuffle(baseSession, gained, options = {}) {
+    const runId = runRef.current;
+    const settled = await animateSettle(baseSession, runId);
+    if (!settled) return;
+    const scored = { ...settled, score: settled.score + (options.alreadyScored ? 0 : gained) };
+    if (scored.mode === 'test') {
+      showBoard(scored);
+      setSelection([]);
+      setTriangle(null);
+      setHint(false);
+      setClearedKeys(new Set());
+      setBlast(null);
+      clearBombFx();
+      unlockBoard(scored.items);
+      return;
+    }
+    await afterEndlessSettle(scored, runId, options);
   }
 
   async function openSession(nextSession) {
@@ -273,39 +368,24 @@ export default function GameApp() {
     setSettingsOpen(false);
     setPopup(null);
     setBlast(null);
+    setBanner(null);
+    setDropFly(null);
+    setMoveFloat(null);
     clearBombFx();
     setTestEditing(nextSession.mode === 'test');
     setScreen('play');
-    const ready = { ...nextSession, items: normalizeItems(nextSession.items) };
+    const ready = { ...cloneSession(nextSession), items: normalizeItems(nextSession.items) };
     lockBoard();
     showBoard(ready);
     setBombMode(bombModeAfterReset(ready.items));
-    if (ready.mode !== 'test' && !hasScoringMove(ready.mask, ready.fruits, ready.ice)) {
-      const fruits = await shuffleUntilClearable(
-        ready.mask,
-        ready.fruits,
-        ready.ice,
-        runId
-      );
+    if (ready.mode !== 'test' && !hasValidTriangle(ready.mask, ready.fruits, ready.ice)) {
+      const resolved = resolveNoMoves(ready, Math.random);
       if (runRef.current !== runId) return;
-      showBoard({ ...ready, fruits });
+      if (finishIfOver(resolved.session)) return;
+      showBoard(resolved.session);
+      if (resolved.session.noMoves) setBanner({ id: nextOverlayId(), text: 'No Available Moves' });
     }
-    unlockBoard(ready.items);
-  }
-
-  async function shuffleUntilClearable(mask, fruits, ice, runId) {
-    let next = fruits;
-    let guard = 0;
-    while (!hasScoringMove(mask, next, ice) && guard < 24) {
-      next = shuffleFruits(mask, next, Math.random, ice);
-      guard += 1;
-      setPhase('shuffle');
-      setPieces(piecesFromGrid(next));
-      setSession((current) => (current ? { ...current, fruits: next } : current));
-      await wait(timerRef, SHUFFLE_MS);
-      if (runRef.current !== runId) return next;
-    }
-    return next;
+    unlockBoard(sessionRef.current?.items || ready.items);
   }
 
   function goMenu() {
@@ -322,15 +402,17 @@ export default function GameApp() {
     setClearedKeys(new Set());
     setPopup(null);
     setBlast(null);
+    setBanner(null);
     clearBombFx();
     setBombMode('disabled');
     setPhase('idle');
     setSaveAvailable(hasSave());
+    setRecords(loadRecords());
     setScreen('menu');
   }
 
   function startEndless() {
-    openSession(createEndlessSession(0));
+    openSession(createEndlessSession());
   }
 
   function startTest() {
@@ -380,7 +462,7 @@ export default function GameApp() {
     if (!current || busyRef.current) return;
     const added = addItem(current.items, item);
     if (!added.added) {
-      showPopup(`${ITEM_LABEL[item]}已达上限 x${ITEM_CAP}`, 'fail');
+      showPopup(`${ITEM_LABEL[item]}已达上限 x${itemCap(item)}`, 'fail');
       return;
     }
     const next = { ...current, items: added.items };
@@ -390,7 +472,7 @@ export default function GameApp() {
 
   function toggleSelect(x, y) {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current) return;
+    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
     if (current.mode === 'test' && testEditing) {
       paintTestCell(x, y);
       return;
@@ -440,36 +522,88 @@ export default function GameApp() {
     setPhase('slice');
     const gained = result.score;
     if (gained > 0) showPopup(`+${gained}`, 'gain');
+
     const ice = applyIceHits(current.ice, result.frozenHits);
+    const protectedIce = result.frozenHits.filter((cell) => ice[cell.y][cell.x] === 0);
     let items = normalizeItems(current.items);
-    if (current.mode !== 'test') items = rollItemDrop(items).items;
-    setSession((live) => (live ? { ...live, ice, items } : live));
+    let stats = current.stats;
+    let pity = stats?.pity || 0;
+    let drop = { dropped: null, items, pity };
+    let moves = current.moves;
+    let refund = 0;
+    if (current.mode !== 'test') {
+      refund = refundForClear(result.eliminated.length);
+      moves = settleMoves(current.moves, refund);
+      drop = rollItemDrop(items, result.eliminated.length, Math.random, pity);
+      items = drop.items;
+      stats = {
+        ...stats,
+        triangleClears: stats.triangleClears + 1,
+        fruitCleared: stats.fruitCleared + result.eliminated.length,
+        triangleFruitCleared: (stats.triangleFruitCleared || 0) + result.eliminated.length,
+        triangleScore: (stats.triangleScore || 0) + gained,
+        largestClear: Math.max(stats.largestClear, result.eliminated.length),
+        highestSingleScore: Math.max(stats.highestSingleScore, gained),
+        movesSpent: stats.movesSpent + 1,
+        movesRefunded: stats.movesRefunded + refund,
+        pity: drop.pity,
+        drops: stats.drops + (drop.dropped ? 1 : 0),
+        itemsGained: drop.dropped
+          ? { ...stats.itemsGained, [drop.dropped]: stats.itemsGained[drop.dropped] + 1 }
+          : stats.itemsGained,
+      };
+      if (refund > 0) setMoveFloat({ id: nextOverlayId(), text: `+${refund} Moves` });
+      if (drop.dropped) setDropFly({ id: nextOverlayId(), item: drop.dropped });
+    }
+
+    setSession((live) => (live ? {
+      ...live,
+      ice,
+      items,
+      moves,
+      stats,
+      triangleClears: current.mode === 'test' ? live.triangleClears : (live.triangleClears + 1),
+      protectedIce,
+      score: live.score + gained,
+    } : live));
 
     await wait(timerRef, SLICE_MS);
     if (runRef.current !== runId) return;
+    if (drop.dropped) await wait(timerRef, FLY_MS);
 
     const cleared = clearCells(current.fruits, result.eliminated);
     setClearedKeys(new Set());
     setTriangle(null);
     setPieces(piecesFromGrid(cleared));
-    setSession((live) => (live ? { ...live, fruits: cleared, ice, items } : live));
-    await settleAndMaybeShuffle({ ...current, fruits: cleared, ice, items }, gained);
+    const scoredSession = {
+      ...current,
+      fruits: cleared,
+      ice,
+      items,
+      moves,
+      stats,
+      triangleClears: current.mode === 'test' ? current.triangleClears : current.triangleClears + 1,
+      protectedIce,
+      score: current.score + gained,
+    };
+    setSession(scoredSession);
+    await settleAndMaybeShuffle(scoredSession, 0, { alreadyScored: true, triangleClear: current.mode !== 'test' });
   }
 
   function useMagnifier() {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current) return;
+    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
     if (itemCount(current.items, 'magnifier') <= 0) return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
-    const found = findLargestClearTriangle(current.mask, current.fruits, current.ice);
+    const found = findBestTriangle(current.mask, current.fruits, current.ice);
     if (!found) {
       showPopup('没有可提示的三角形', 'fail');
       return;
     }
-    const spent = spendItem(current.items, 'magnifier');
-    setSession({ ...current, items: spent.items });
+    const next = current.mode === 'test' ? { ...current, items: spendItem(current.items, 'magnifier').items } : spendMagnifier(current);
+    setSession(next);
     setSelection([]);
-    setTriangle(found);
+    setTriangle(found.vertices);
     setHint(true);
     clearTimeout(hintTimer.current);
     hintTimer.current = setTimeout(() => {
@@ -477,7 +611,47 @@ export default function GameApp() {
       setTriangle(null);
     }, HINT_MS);
     clearBombFx();
-    setBombMode(bombModeAfterReset(current.items));
+    setBombMode(bombModeAfterReset(next.items));
+  }
+
+  async function useShuffle() {
+    const current = sessionRef.current;
+    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
+    if (itemCount(current.items, 'shuffle') <= 0) return;
+    if (current.mode === 'test' && testEditing) setTestEditing(false);
+    if (current.mode !== 'test' && current.moves < 1) {
+      showPopup('步数不足', 'fail');
+      return;
+    }
+    lockBoard();
+    clearHint();
+    setTriangle(null);
+    const runId = runRef.current;
+    const outcome = current.mode === 'test'
+      ? applyShuffleItem({ ...current, moves: Math.max(1, current.moves) }, Math.random)
+      : applyShuffleItem(current, Math.random);
+    if (!outcome.ok) {
+      showPopup(outcome.reason === 'impossible' ? '无法洗出可消除棋盘' : '洗牌失败', 'fail');
+      unlockBoard(current.items);
+      return;
+    }
+    let next = outcome.session;
+    if (current.mode === 'test') {
+      next = { ...next, moves: current.moves, gameOver: false };
+    }
+    setPhase('shuffle');
+    setPieces(piecesFromGrid(next.fruits));
+    showBoard(next);
+    await wait(timerRef, SHUFFLE_MS);
+    if (runRef.current !== runId) return;
+    if (current.mode !== 'test') {
+      const resolved = resolveNoMoves(next, Math.random);
+      next = resolved.session;
+      if (finishIfOver(next)) return;
+    }
+    showBoard(next);
+    setBanner(next.noMoves ? { id: nextOverlayId(), text: 'No Available Moves' } : null);
+    unlockBoard(next.items);
   }
 
   function onMagnifierClick() {
@@ -488,17 +662,27 @@ export default function GameApp() {
     useMagnifier();
   }
 
+  function onShuffleClick() {
+    if (skipItemClick.current) {
+      skipItemClick.current = false;
+      return;
+    }
+    useShuffle();
+  }
+
   function onBombClick() {
     if (skipItemClick.current) {
       skipItemClick.current = false;
       return;
     }
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current) return;
+    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
     if (itemCount(current.items, 'bomb') <= 0) return;
     if (bombModeRef.current === 'dragging' || bombModeRef.current === 'exploding') return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
     setSelection([]);
+    clearHint();
+    setTriangle(null);
     const nextMode = bombModeRef.current === 'armed' ? 'idle' : 'armed';
     bombModeRef.current = nextMode;
     setBombMode(nextMode);
@@ -507,7 +691,7 @@ export default function GameApp() {
 
   function onBombPointerDown(event) {
     const current = sessionRef.current;
-    if (!current || busyRef.current || bombLock.current) return;
+    if (!current || busyRef.current || bombLock.current || current.gameOver) return;
     if (itemCount(current.items, 'bomb') <= 0) return;
     if (bombModeRef.current === 'exploding') return;
     bombDrag.current = {
@@ -526,6 +710,7 @@ export default function GameApp() {
     const runId = runRef.current;
     const blasted = applyBomb(current.mask, current.fruits, current.ice, { x, y });
     const spent = spendItem(current.items, 'bomb');
+    const protectedIce = blasted.frozenHits.filter((cell) => blasted.ice[cell.y][cell.x] === 0);
     lockBoard();
     clearHint();
     clearBombFx();
@@ -533,32 +718,68 @@ export default function GameApp() {
     setTriangle(null);
     setBombMode('exploding');
     bombModeRef.current = 'exploding';
-    setClearedKeys(new Set(blasted.cells.map(cellKey)));
-    setBlast({ x, y, keys: new Set(blasted.cells.map(cellKey)) });
+    setClearedKeys(new Set(blasted.eliminated.map(cellKey)));
+    setBlast({ x, y, keys: new Set(blasted.eliminated.map(cellKey)) });
     setPhase('explode');
     if (blasted.score > 0) showPopup(`+${blasted.score}`, 'gain');
-    setSession({ ...current, items: spent.items });
+    const stats = current.stats
+      ? {
+        ...current.stats,
+        fruitCleared: current.stats.fruitCleared + blasted.eliminated.length,
+        largestClear: Math.max(current.stats.largestClear, blasted.eliminated.length),
+        highestSingleScore: Math.max(current.stats.highestSingleScore, blasted.score),
+        itemsUsed: { ...current.stats.itemsUsed, bomb: current.stats.itemsUsed.bomb + 1 },
+      }
+      : current.stats;
+    setSession({
+      ...current,
+      items: spent.items,
+      ice: blasted.ice,
+      stats,
+      score: current.score + blasted.score,
+      protectedIce,
+    });
     await wait(timerRef, EXPLODE_MS);
     if (runRef.current !== runId) return;
     setClearedKeys(new Set());
     setBlast(null);
     setPieces(piecesFromGrid(blasted.fruits));
-    setSession((live) => (live ? { ...live, fruits: blasted.fruits, ice: blasted.ice, items: spent.items } : live));
-    await settleAndMaybeShuffle({
+    const next = {
       ...current,
       fruits: blasted.fruits,
       ice: blasted.ice,
       items: spent.items,
-    }, blasted.score);
+      stats,
+      score: current.score + blasted.score,
+      protectedIce,
+    };
+    setSession(next);
+    await settleAndMaybeShuffle(next, 0, { alreadyScored: true, triangleClear: false });
   }
 
   function handleSaveAndExit() {
-    if (session?.mode === 'endless') writeSave(cloneSession(session));
+    if (session?.mode === 'endless' && !session.gameOver) writeSave(cloneSession(session));
     setSaveAvailable(hasSave());
     goMenu();
   }
 
   detonateRef.current = detonateBomb;
+
+  const debugStats = session && IS_DEV ? {
+    ...searchStats(session.mask, session.fruits, session.ice),
+    iceCount: session.ice.flat().filter(Boolean).length,
+    fruit: fruitCounts(session.fruits),
+    drops: session.stats?.drops || 0,
+    pity: session.stats?.pity || 0,
+    movesSpent: session.stats?.movesSpent || 0,
+    movesRefunded: session.stats?.movesRefunded || 0,
+    avgClear: session.stats?.triangleClears
+      ? ((session.stats.triangleFruitCleared || 0) / session.stats.triangleClears).toFixed(2)
+      : '0',
+    avgScore: session.stats?.triangleClears
+      ? ((session.stats.triangleScore || 0) / session.stats.triangleClears).toFixed(1)
+      : '0',
+  } : null;
 
   return (
     <div className="game-root">
@@ -566,6 +787,7 @@ export default function GameApp() {
         {screen === 'menu' && (
           <MenuScreen
             saveAvailable={saveAvailable}
+            records={records}
             onContinue={continueGame}
             onStart={startEndless}
             onTest={startTest}
@@ -575,6 +797,7 @@ export default function GameApp() {
         {screen === 'play' && session && (
           <PlayScreen
             session={session}
+            records={records}
             pieces={pieces}
             phase={phase}
             selection={selection}
@@ -588,6 +811,11 @@ export default function GameApp() {
             dragPos={dragPos}
             rangeKeys={rangeKeys}
             blast={blast}
+            moveFloat={moveFloat}
+            dropFly={dropFly}
+            banner={banner}
+            debugOpen={debugOpen}
+            debugStats={debugStats}
             settingsOpen={settingsOpen}
             testEditing={testEditing}
             testTool={testTool}
@@ -595,6 +823,7 @@ export default function GameApp() {
             onToggle={toggleSelect}
             onMagnifierClick={onMagnifierClick}
             onBombClick={onBombClick}
+            onShuffleClick={onShuffleClick}
             onBombPointerDown={onBombPointerDown}
             onOpenSettings={() => setSettingsOpen(true)}
             onCloseSettings={() => setSettingsOpen(false)}
@@ -605,6 +834,15 @@ export default function GameApp() {
             onFreezeRow={freezeIceRow}
             onGiveItem={giveItem}
             onToggleEdit={() => setTestEditing((value) => !value)}
+            onToggleDebug={() => setDebugOpen((value) => !value)}
+          />
+        )}
+        {screen === 'over' && session && (
+          <GameOverScreen
+            session={session}
+            records={records}
+            onRestart={startEndless}
+            onMenu={goMenu}
           />
         )}
         {screen === 'exited' && (
@@ -621,7 +859,7 @@ export default function GameApp() {
   );
 }
 
-function MenuScreen({ saveAvailable, onContinue, onStart, onTest, onExit }) {
+function MenuScreen({ saveAvailable, records, onContinue, onStart, onTest, onExit }) {
   return (
     <section className="panel menu-panel">
       <div className="hero-fruits" aria-hidden="true">
@@ -633,6 +871,7 @@ function MenuScreen({ saveAvailable, onContinue, onStart, onTest, onExit }) {
       </div>
       <h1>水果三角乐</h1>
       <p className="subtitle">点选三颗水果，连成等腰直角三角形，消除格子坐标在三角形内或边上的果实</p>
+      <p className="subtitle">最高分 {records.bestScore}</p>
       <div className="menu-actions">
         {saveAvailable && (
           <button type="button" className="btn primary" onClick={onContinue}>
@@ -653,8 +892,40 @@ function MenuScreen({ saveAvailable, onContinue, onStart, onTest, onExit }) {
   );
 }
 
+function endReasonLabel(reason) {
+  if (reason === 'moves') return '步数用尽';
+  if (reason === 'no-moves-for-shuffle') return '步数不足以自动洗牌';
+  if (reason === 'no-valid-board') return '无法得到可消除棋盘';
+  return reason || '';
+}
+
+function GameOverScreen({ session, records, onRestart, onMenu }) {
+  const stats = session.stats || {};
+  const duration = Math.max(0, Math.round(((stats.endedAt || Date.now()) - (stats.startedAt || Date.now())) / 1000));
+  return (
+    <section className="panel center-panel">
+      <h1>游戏结束</h1>
+      <p>最终得分 {session.score}</p>
+      <p>最高分 {Math.max(records.bestScore, session.score)}</p>
+      <p>最高等级 {session.level}</p>
+      <p>三角消除 {stats.triangleClears || 0}</p>
+      <p>消除水果 {stats.fruitCleared || 0}</p>
+      <p>最大消除 {stats.largestClear || 0}</p>
+      <p>单次最高分 {stats.highestSingleScore || 0}</p>
+      <p>道具使用 镜{stats.itemsUsed?.magnifier || 0} 弹{stats.itemsUsed?.bomb || 0} 洗{stats.itemsUsed?.shuffle || 0}</p>
+      <p>用时 {duration} 秒</p>
+      <p className="subtitle">{endReasonLabel(session.endReason)}</p>
+      <div className="menu-actions">
+        <button type="button" className="btn primary" onClick={onRestart}>再来一局</button>
+        <button type="button" className="btn ghost" onClick={onMenu}>返回主菜单</button>
+      </div>
+    </section>
+  );
+}
+
 function PlayScreen({
   session,
+  records,
   pieces,
   phase,
   selectedKeys,
@@ -667,6 +938,11 @@ function PlayScreen({
   dragPos,
   rangeKeys,
   blast,
+  moveFloat,
+  dropFly,
+  banner,
+  debugOpen,
+  debugStats,
   settingsOpen,
   testEditing,
   testTool,
@@ -674,6 +950,7 @@ function PlayScreen({
   onToggle,
   onMagnifierClick,
   onBombClick,
+  onShuffleClick,
   onBombPointerDown,
   onOpenSettings,
   onCloseSettings,
@@ -684,6 +961,7 @@ function PlayScreen({
   onFreezeRow,
   onGiveItem,
   onToggleEdit,
+  onToggleDebug,
 }) {
   const rows = session.mask.length;
   const cols = session.mask[0].length;
@@ -692,6 +970,9 @@ function PlayScreen({
   const bombArmed = bombMode === 'armed';
   const bombDragging = bombMode === 'dragging';
   const exploding = phase === 'explode' || bombMode === 'exploding';
+  const nextAt = nextLevelClears(session.triangleClears || 0);
+  const lowMoves = !testing && session.moves <= EndlessModeConfig.lowMovesWarning;
+  const dropIcon = dropFly?.item === 'bomb' ? bombUrl : dropFly?.item === 'shuffle' ? shuffleUrl : magnifierUrl;
 
   return (
     <section className={`play-panel${testing ? ' testing' : ''}`}>
@@ -699,14 +980,21 @@ function PlayScreen({
         <div className="play-meta">
           <strong>{sessionBoardLabel(session)}</strong>
           <span>{session.mask.length}×{session.mask[0].length}</span>
+          {!testing && (
+            <div className="hud-row">
+              <span>等级 {session.level}</span>
+              <span className={lowMoves ? 'moves-low' : ''}>步数 {session.moves}</span>
+              <span>下一级 {nextAt == null ? '—' : Math.max(0, nextAt - (session.triangleClears || 0))}</span>
+            </div>
+          )}
         </div>
         <div className="play-top-right">
-          <div className="score-chip" aria-live="polite">
-            得分 {session.score}
-          </div>
-          <button type="button" className="btn small" onClick={onOpenSettings}>
-            设置
-          </button>
+          <div className="score-chip" aria-live="polite">得分 {session.score}</div>
+          <div className="best-chip">最高 {Math.max(records.bestScore, session.score)}</div>
+          <button type="button" className="btn small" onClick={onOpenSettings}>设置</button>
+          {IS_DEV && (
+            <button type="button" className="btn small" onClick={onToggleDebug}>调试</button>
+          )}
         </div>
       </header>
 
@@ -720,7 +1008,6 @@ function PlayScreen({
               const key = cellKey({ x, y });
               const selected = selectedKeys.has(key);
               const frozen = session.ice[y][x] > 0;
-              const inRange = rangeKeys.has(key) || blast?.keys?.has(key);
               if (!isCell) {
                 return <div key={key} className="cell hole" data-x={x} data-y={y} />;
               }
@@ -730,7 +1017,7 @@ function PlayScreen({
                 <button
                   key={key}
                   type="button"
-                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}${inRange && rangeKeys.has(key) ? ' blast-range' : ''}`}
+                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}${rangeKeys.has(key) ? ' blast-range' : ''}`}
                   data-x={x}
                   data-y={y}
                   data-ice={session.ice[y][x]}
@@ -784,32 +1071,23 @@ function PlayScreen({
         </div>
         <div className="ice-layer">
           {session.ice.map((row, y) =>
-            row.map((damage, x) => {
-              if (!damage) return null;
-              const blasting = exploding && blast?.keys?.has(`${x},${y}`);
-              const offset = blasting ? blastOffset({ x, y }, blast) : { dx: 0, dy: 0 };
-              return (
+            row.map((damage, x) => (
+              damage ? (
                 <div
                   key={`ice-${x},${y}`}
-                  className={`ice-piece${blasting ? ' blasting' : ''}`}
+                  className="ice-piece"
                   data-ice={damage}
-                  style={{ '--x': x, '--y': y, '--dx': offset.dx, '--dy': offset.dy }}
+                  style={{ '--x': x, '--y': y }}
                 >
                   <IceIcon damage={damage} />
                 </div>
-              );
-            })
+              ) : null
+            ))
           )}
         </div>
         {exploding && blast && (
           <div className="blast-layer">
-            <div
-              className="blast-origin"
-              style={{
-                '--x': blast.x,
-                '--y': blast.y,
-              }}
-            >
+            <div className="blast-origin" style={{ '--x': blast.x, '--y': blast.y }}>
               <span className="blast-flash" />
               <span className="blast-shock" />
               <span className="blast-smoke s1" />
@@ -847,9 +1125,13 @@ function PlayScreen({
           </svg>
         )}
         {popup && (
-          <div key={popup.id} className={`score-popup ${popup.kind}`} role="status">
-            {popup.text}
-          </div>
+          <div key={popup.id} className={`score-popup ${popup.kind}`} role="status">{popup.text}</div>
+        )}
+        {moveFloat && (
+          <div key={moveFloat.id} className="move-float">{moveFloat.text}</div>
+        )}
+        {banner && (
+          <div key={banner.id} className="board-banner">{banner.text}</div>
         )}
       </div>
 
@@ -882,18 +1164,44 @@ function PlayScreen({
           <BombIcon armed={bombArmed} />
           <span className="item-count">x{items.bomb}</span>
         </button>
-        <div className="item-slot empty" data-slot="2" aria-label="空道具格 3" />
+        <button
+          type="button"
+          className={`item-slot filled${items.shuffle <= 0 ? ' depleted' : ''}`}
+          data-slot="2"
+          data-item="shuffle"
+          data-count={items.shuffle}
+          disabled={busy || items.shuffle <= 0}
+          aria-label={`${ITEM_LABEL.shuffle} x${items.shuffle}`}
+          onClick={onShuffleClick}
+        >
+          <ShuffleIcon />
+          <span className="item-count">x{items.shuffle}</span>
+        </button>
         <div className="item-slot empty" data-slot="3" aria-label="空道具格 4" />
       </div>
 
       {dragPos && (
-        <img
-          className="bomb-follower"
-          src={bombUrl}
-          alt=""
-          draggable="false"
-          style={{ left: dragPos.x, top: dragPos.y }}
-        />
+        <img className="bomb-follower" src={bombUrl} alt="" draggable="false" style={{ left: dragPos.x, top: dragPos.y }} />
+      )}
+      {dropFly && (
+        <img className="drop-fly" src={dropIcon} alt="" />
+      )}
+
+      {debugOpen && debugStats && (
+        <div className="debug-panel">
+          <strong>调试</strong>
+          <span>合法三角 {debugStats.legalCount}</span>
+          <span>最大覆盖 {debugStats.largestCover}</span>
+          <span>当前最高分 {debugStats.bestScore}</span>
+          <span>冰块 {debugStats.iceCount}</span>
+          <span>掉落 {debugStats.drops}</span>
+          <span>保底 {debugStats.pity}</span>
+          <span>消耗步数 {debugStats.movesSpent}</span>
+          <span>返还步数 {debugStats.movesRefunded}</span>
+          <span>平均消除 {debugStats.avgClear}</span>
+          <span>平均得分 {debugStats.avgScore}</span>
+          <span>水果 {Object.entries(debugStats.fruit).map(([kind, count]) => `${FRUIT_LABEL[kind] || kind}:${count}`).join(' ')}</span>
+        </div>
       )}
 
       {testing && (
@@ -929,6 +1237,7 @@ function PlayScreen({
           <div className="test-row">
             <button type="button" className="tool-btn" onClick={() => onGiveItem('magnifier')}>放入放大镜</button>
             <button type="button" className="tool-btn" onClick={() => onGiveItem('bomb')}>放入炸弹</button>
+            <button type="button" className="tool-btn" onClick={() => onGiveItem('shuffle')}>放入洗牌</button>
           </div>
         </div>
       )}
@@ -940,9 +1249,7 @@ function PlayScreen({
             <p>{testing ? '测试棋盘不会写入无尽模式的存档。' : '保存当前得分和棋盘后返回主菜单。'}</p>
             <div className="menu-actions">
               {!testing && (
-                <button type="button" className="btn primary" onClick={onSaveAndExit}>
-                  保存并退出
-                </button>
+                <button type="button" className="btn primary" onClick={onSaveAndExit}>保存并退出</button>
               )}
               <button type="button" className="btn ghost" onClick={testing ? onBackMenu : onCloseSettings}>
                 {testing ? '返回主菜单' : '继续游戏'}

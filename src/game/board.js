@@ -1,3 +1,5 @@
+import { EndlessModeConfig, kindsForLevel } from './EndlessModeConfig.js';
+import { findBestTriangle, hasValidTriangle } from './triangleSearch.js';
 import {
   isDiagonalTriangle,
   isInsideOrOnBoundary,
@@ -5,7 +7,7 @@ import {
   triangleSideLength,
 } from './triangle.js';
 
-export const FRUIT_TYPES = ['apple', 'banana', 'kiwi', 'blueberry', 'grape'];
+export const FRUIT_TYPES = EndlessModeConfig.fruitUnlockOrder;
 
 export const FRUIT_LABEL = {
   apple: '红苹果',
@@ -13,9 +15,11 @@ export const FRUIT_LABEL = {
   kiwi: '绿猕猴桃',
   blueberry: '蓝莓',
   grape: '紫葡萄',
+  orange: '橙子',
+  peach: '桃子',
 };
 
-export const BOARD_SIZE = 10;
+export const BOARD_SIZE = EndlessModeConfig.boardSize;
 export const FREEZE_STEP = 2000;
 
 export function cloneGrid(grid) {
@@ -40,16 +44,16 @@ export function listCells(mask) {
   return cells;
 }
 
-export function randomFruit(rng = Math.random) {
-  return FRUIT_TYPES[Math.floor(rng() * FRUIT_TYPES.length)];
+export function randomFruit(rng = Math.random, kinds = kindsForLevel(1)) {
+  return kinds[Math.floor(rng() * kinds.length)];
 }
 
 export function createEmptyFruits(mask) {
   return mask.map((row) => row.map((cell) => (cell ? null : null)));
 }
 
-export function fillBoard(mask, rng = Math.random) {
-  return mask.map((row) => row.map((cell) => (cell ? randomFruit(rng) : null)));
+export function fillBoard(mask, rng = Math.random, kinds = kindsForLevel(1)) {
+  return mask.map((row) => row.map((cell) => (cell ? randomFruit(rng, kinds) : null)));
 }
 
 export function cellKey(cell) {
@@ -86,7 +90,7 @@ export function clearScore(selection, clearedCount) {
   const [a, b, c] = selection;
   const side = Math.trunc(triangleSideLength(a, b, c));
   const diagonal = isDiagonalTriangle(a, b, c) ? 2 : 1;
-  return clearedCount * 10 * side * diagonal;
+  return clearedCount * EndlessModeConfig.baseScore * side * diagonal;
 }
 
 export function evaluateSelection(mask, fruits, selection, ice = emptyIce(mask)) {
@@ -286,17 +290,18 @@ function diagonalSource(grid, ice, r, c) {
  * A hole that falling cannot reach is filled afterward so the board is full
  * and every iced cell still has a fruit.
  */
-export function planRefill(mask, fruits, rng = Math.random, ice = emptyIce(mask)) {
+export function planRefill(mask, fruits, rng = Math.random, ice = emptyIce(mask), kinds = kindsForLevel(1)) {
   let next = cloneGrid(fruits);
   const spawns = [];
   const cols = mask[0].length;
   let guard = 0;
-  while (guard < mask.length * cols) {
+  const guardLimit = mask.length * cols + 2;
+  while (guard < guardLimit) {
     guard += 1;
     let spawned = false;
     for (let x = 0; x < cols; x += 1) {
       if (!mask[0][x] || ice[0][x] || next[0][x]) continue;
-      const fruit = randomFruit(rng);
+      const fruit = randomFruit(rng, kinds);
       next[0][x] = fruit;
       spawns.push({ fruit, x, y: 0 });
       spawned = true;
@@ -307,7 +312,7 @@ export function planRefill(mask, fruits, rng = Math.random, ice = emptyIce(mask)
   for (let y = 0; y < mask.length; y += 1) {
     for (let x = 0; x < cols; x += 1) {
       if (!mask[y][x] || next[y][x]) continue;
-      const fruit = randomFruit(rng);
+      const fruit = randomFruit(rng, kinds);
       next[y][x] = fruit;
       spawns.push({ fruit, x, y });
     }
@@ -324,29 +329,22 @@ function shuffleInPlace(items, rng) {
 }
 
 /**
- * Shuffle every fruit, including fruit in frozen cells.
- * Ice stays on its cell with the same damage. The fruit under that ice may change.
+ * Shuffle unfrozen fruit only. Iced cells and the fruit under them stay put.
+ * Counts of each fruit type stay the same.
  */
 export function shuffleFruits(mask, fruits, rng = Math.random, ice = emptyIce(mask)) {
-  void ice;
-  const cells = listCells(mask);
-  const bag = [];
-  for (const cell of cells) {
-    const fruit = fruits[cell.y][cell.x];
-    if (fruit) bag.push(fruit);
-  }
+  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x] && !ice[cell.y][cell.x]);
+  const bag = cells.map((cell) => fruits[cell.y][cell.x]);
   shuffleInPlace(bag, rng);
-  const slots = shuffleInPlace(cells.slice(), rng);
-  const next = mask.map((row) => row.map(() => null));
-  bag.forEach((fruit, index) => {
-    const cell = slots[index];
-    next[cell.y][cell.x] = fruit;
+  const next = cloneGrid(fruits);
+  cells.forEach((cell, index) => {
+    next[cell.y][cell.x] = bag[index];
   });
   return next;
 }
 
 /** If the current fruits have no clearable triangle, shuffle until one exists. */
-export function ensureClearableBoard(mask, fruits, rng = Math.random, attempts = 24, ice = emptyIce(mask)) {
+export function ensureClearableBoard(mask, fruits, rng = Math.random, attempts = EndlessModeConfig.maxShuffleAttempts, ice = emptyIce(mask)) {
   let next = fruits;
   let shuffles = 0;
   while (!hasScoringMove(mask, next, ice) && shuffles < attempts) {
@@ -363,64 +361,23 @@ export function clearCells(fruits, cells) {
 }
 
 export function hasScoringMove(mask, fruits, ice = emptyIce(mask)) {
-  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x] && !ice[cell.y][cell.x]);
-  for (let i = 0; i < cells.length; i += 1) {
-    for (let j = i + 1; j < cells.length; j += 1) {
-      for (let k = j + 1; k < cells.length; k += 1) {
-        const a = cells[i];
-        const b = cells[j];
-        const c = cells[k];
-        if (!isIsoscelesRightTriangle(a, b, c)) continue;
-        const kind = fruits[a.y][a.x];
-        if (fruits[b.y][b.x] !== kind || fruits[c.y][c.x] !== kind) continue;
-        if (fruitsClearedByTriangle(mask, fruits, a, b, c, ice).length > 0) return true;
-      }
-    }
-  }
-  return false;
+  return hasValidTriangle(mask, fruits, ice);
 }
 
-export function createPlayableBoard(mask, rng = Math.random, attempts = 40) {
-  let fruits = fillBoard(mask, rng);
+export function createPlayableBoard(mask, rng = Math.random, attempts = 40, kinds = kindsForLevel(1)) {
+  let fruits = fillBoard(mask, rng, kinds);
   for (let i = 0; i < attempts; i += 1) {
     if (hasScoringMove(mask, fruits)) return fruits;
-    fruits = fillBoard(mask, rng);
+    fruits = fillBoard(mask, rng, kinds);
   }
   return ensureClearableBoard(mask, fruits, rng).fruits;
 }
 
 export function findScoringMove(mask, fruits, ice = emptyIce(mask)) {
-  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x] && !ice[cell.y][cell.x]);
-  for (let i = 0; i < cells.length; i += 1) {
-    for (let j = i + 1; j < cells.length; j += 1) {
-      for (let k = j + 1; k < cells.length; k += 1) {
-        const trio = [cells[i], cells[j], cells[k]];
-        const result = evaluateSelection(mask, fruits, trio, ice);
-        if (result.ok && result.eliminated.length > 0) return trio;
-      }
-    }
-  }
-  return null;
+  return findLargestClearTriangle(mask, fruits, ice);
 }
 
-/** Largest same-kind triangle the current clear rule accepts. Ties keep the first one found. */
+/** Highest-score same-kind triangle the current clear rule accepts. */
 export function findLargestClearTriangle(mask, fruits, ice = emptyIce(mask)) {
-  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x] && !ice[cell.y][cell.x]);
-  let best = null;
-  let bestSide = -1;
-  for (let i = 0; i < cells.length; i += 1) {
-    for (let j = i + 1; j < cells.length; j += 1) {
-      for (let k = j + 1; k < cells.length; k += 1) {
-        const trio = [cells[i], cells[j], cells[k]];
-        const result = evaluateSelection(mask, fruits, trio, ice);
-        if (!result.ok || result.eliminated.length === 0) continue;
-        const side = triangleSideLength(trio[0], trio[1], trio[2]);
-        if (side > bestSide) {
-          bestSide = side;
-          best = trio;
-        }
-      }
-    }
-  }
-  return best;
+  return findBestTriangle(mask, fruits, ice)?.vertices ?? null;
 }

@@ -1,30 +1,36 @@
-import { BOARD_SIZE, createPlayableBoard } from './board.js';
+import { EndlessModeConfig, kindsForLevel } from './EndlessModeConfig.js';
+import { createPlayableBoard } from './board.js';
+import { createEndlessSession } from './endless.js';
 import { emptyItems } from './items.js';
 
+export { createEndlessSession };
+
 export function fullMask() {
-  return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(true));
+  return Array.from({ length: EndlessModeConfig.boardSize }, () => Array(EndlessModeConfig.boardSize).fill(true));
 }
 
 export function emptyIce() {
-  return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
-}
-
-export function createEndlessSession(score = 0, rng = Math.random) {
-  const mask = fullMask();
-  return {
-    mode: 'endless',
-    score,
-    mask,
-    fruits: createPlayableBoard(mask, rng),
-    ice: emptyIce(),
-    items: emptyItems(),
-  };
+  return Array.from({ length: EndlessModeConfig.boardSize }, () => Array(EndlessModeConfig.boardSize).fill(0));
 }
 
 export function createTestSession(rng = Math.random) {
+  const mask = fullMask();
   return {
-    ...createEndlessSession(0, rng),
     mode: 'test',
+    score: 0,
+    moves: EndlessModeConfig.startMoves,
+    triangleClears: 0,
+    level: 1,
+    mask,
+    fruits: createPlayableBoard(mask, rng, 40, kindsForLevel(8)),
+    ice: emptyIce(),
+    items: emptyItems(),
+    kinds: kindsForLevel(8),
+    protectedIce: [],
+    stats: null,
+    gameOver: false,
+    endReason: null,
+    noMoves: false,
   };
 }
 

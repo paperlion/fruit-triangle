@@ -56,6 +56,22 @@ const ICONS = {
       <circle cx="37" cy="23" r="2" fill="#f3dcff" opacity="0.65" />
     </svg>
   ),
+  orange: (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M34 14c2-6 8-9 13-8-1 5-5 9-10 11" fill="#2fbf3c" />
+      <circle cx="32" cy="36" r="20" fill="#ff8a1a" />
+      <circle cx="32" cy="36" r="20" fill="#ffb347" opacity="0.28" />
+      <ellipse cx="24" cy="28" rx="5" ry="7" fill="#ffe0b0" opacity="0.75" />
+    </svg>
+  ),
+  peach: (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M33 15c1-6 6-10 12-9-1 5-5 9-10 11" fill="#3cb44a" />
+      <path d="M32 18c11 1 19 10 18 21 0 12-8 20-18 20s-18-8-18-20c-1-11 7-20 18-21z" fill="#ff8f7a" />
+      <path d="M32 20c6 8 6 22 0 36" stroke="#e86b62" strokeWidth="2" fill="none" />
+      <ellipse cx="24" cy="30" rx="5" ry="7" fill="#ffd2c8" opacity="0.75" />
+    </svg>
+  ),
 };
 
 export default function FruitIcon({ type }) {
