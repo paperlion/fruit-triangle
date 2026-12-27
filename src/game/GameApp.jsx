@@ -14,12 +14,19 @@ import {
   shuffleFruits,
 } from './board.js';
 import FruitIcon, { IceIcon } from './FruitIcon.jsx';
+import { BombIcon, MagnifierIcon, bombUrl } from './ItemIcons.jsx';
 import {
+  ITEM_CAP,
   ITEM_LABEL,
+  addItem,
   applyBomb,
-  emptyItems,
+  blastOffset,
+  bombCells,
+  isValidBombCell,
+  itemCount,
   normalizeItems,
   rollItemDrop,
+  spendItem,
 } from './items.js';
 import { createEndlessSession, createTestSession, sessionBoardLabel } from './levels.js';
 import { hasSave, loadSave, sessionFromSave, writeSave } from './save.js';
@@ -29,6 +36,8 @@ const FALL_MS = 420;
 const DROP_MS = 420;
 const SHUFFLE_MS = 560;
 const HINT_MS = 3000;
+const EXPLODE_MS = 920;
+const DRAG_THRESHOLD = 8;
 
 function cloneSession(session) {
   return {
@@ -64,6 +73,10 @@ function cellFromPoint(clientX, clientY) {
   return { x: Number(cell.dataset.x), y: Number(cell.dataset.y) };
 }
 
+function bombModeAfterReset(items) {
+  return itemCount(items, 'bomb') > 0 ? 'idle' : 'disabled';
+}
+
 export default function GameApp() {
   const [screen, setScreen] = useState('menu');
   const [saveAvailable, setSaveAvailable] = useState(() => hasSave());
@@ -79,22 +92,79 @@ export default function GameApp() {
   const [clearedKeys, setClearedKeys] = useState(() => new Set());
   const [pieces, setPieces] = useState([]);
   const [phase, setPhase] = useState('idle');
-  const [bombSlot, setBombSlot] = useState(null);
+  const [bombMode, setBombMode] = useState('disabled');
+  const [dragPos, setDragPos] = useState(null);
+  const [blastHover, setBlastHover] = useState(null);
+  const [blast, setBlast] = useState(null);
   const [testEditing, setTestEditing] = useState(true);
   const [testTool, setTestTool] = useState('ice');
   const [iceRow, setIceRow] = useState(4);
   const timerRef = useRef(null);
   const runRef = useRef(0);
   const sessionRef = useRef(null);
+  const busyRef = useRef(false);
+  const bombLock = useRef(false);
+  const bombModeRef = useRef('disabled');
   const bombDrag = useRef(null);
   const skipItemClick = useRef(false);
+  const detonateRef = useRef(null);
   sessionRef.current = session;
+  busyRef.current = busy;
+  bombModeRef.current = bombMode;
 
   useEffect(() => () => {
     runRef.current += 1;
     clearTimeout(timerRef.current);
     clearTimeout(popupTimer.current);
     clearTimeout(hintTimer.current);
+  }, []);
+
+  useEffect(() => {
+    function onMove(event) {
+      const drag = bombDrag.current;
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > DRAG_THRESHOLD) {
+        drag.moved = true;
+        setBombMode('dragging');
+        bombModeRef.current = 'dragging';
+        setSelection([]);
+      }
+      if (!drag.moved) return;
+      setDragPos({ x: event.clientX, y: event.clientY });
+      const cell = cellFromPoint(event.clientX, event.clientY);
+      const current = sessionRef.current;
+      if (current && isValidBombCell(current.mask, cell)) setBlastHover(cell);
+      else setBlastHover(null);
+    }
+
+    function onUp(event) {
+      const drag = bombDrag.current;
+      if (!drag) return;
+      bombDrag.current = null;
+      if (!drag.moved) {
+        setDragPos(null);
+        setBlastHover(null);
+        return;
+      }
+      skipItemClick.current = true;
+      const cell = cellFromPoint(event.clientX, event.clientY);
+      const current = sessionRef.current;
+      clearBombFx();
+      if (current && isValidBombCell(current.mask, cell)) {
+        detonateRef.current?.(cell.x, cell.y);
+        return;
+      }
+      setBombMode(bombModeAfterReset(current?.items));
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
   }, []);
 
   function showPopup(text, kind) {
@@ -108,10 +178,36 @@ export default function GameApp() {
     setHint(false);
   }
 
+  function clearBombFx() {
+    bombDrag.current = null;
+    setDragPos(null);
+    setBlastHover(null);
+  }
+
+  function lockBoard() {
+    busyRef.current = true;
+    bombLock.current = true;
+    setBusy(true);
+  }
+
+  function unlockBoard(items) {
+    busyRef.current = false;
+    bombLock.current = false;
+    setBusy(false);
+    const nextMode = bombModeAfterReset(items ?? sessionRef.current?.items);
+    bombModeRef.current = nextMode;
+    setBombMode(nextMode);
+  }
+
   const selectedKeys = useMemo(
     () => new Set(selection.map(cellKey)),
     [selection]
   );
+
+  const rangeKeys = useMemo(() => {
+    if (!session || !blastHover) return new Set();
+    return new Set(bombCells(session.mask, blastHover).map(cellKey));
+  }, [session, blastHover]);
 
   function showBoard(nextSession) {
     setSession(nextSession);
@@ -162,8 +258,9 @@ export default function GameApp() {
     setTriangle(null);
     setHint(false);
     setClearedKeys(new Set());
-    setBombSlot(null);
-    setBusy(false);
+    setBlast(null);
+    clearBombFx();
+    unlockBoard(nextSession.items);
   }
 
   async function openSession(nextSession) {
@@ -172,15 +269,17 @@ export default function GameApp() {
     setSelection([]);
     setTriangle(null);
     setHint(false);
-    setBusy(true);
     setClearedKeys(new Set());
     setSettingsOpen(false);
     setPopup(null);
-    setBombSlot(null);
+    setBlast(null);
+    clearBombFx();
     setTestEditing(nextSession.mode === 'test');
     setScreen('play');
     const ready = { ...nextSession, items: normalizeItems(nextSession.items) };
+    lockBoard();
     showBoard(ready);
+    setBombMode(bombModeAfterReset(ready.items));
     if (ready.mode !== 'test' && !hasScoringMove(ready.mask, ready.fruits, ready.ice)) {
       const fruits = await shuffleUntilClearable(
         ready.mask,
@@ -191,7 +290,7 @@ export default function GameApp() {
       if (runRef.current !== runId) return;
       showBoard({ ...ready, fruits });
     }
-    setBusy(false);
+    unlockBoard(ready.items);
   }
 
   async function shuffleUntilClearable(mask, fruits, ice, runId) {
@@ -213,6 +312,8 @@ export default function GameApp() {
     runRef.current += 1;
     clearTimeout(timerRef.current);
     clearTimeout(hintTimer.current);
+    busyRef.current = false;
+    bombLock.current = false;
     setBusy(false);
     setTriangle(null);
     setHint(false);
@@ -220,7 +321,9 @@ export default function GameApp() {
     setSettingsOpen(false);
     setClearedKeys(new Set());
     setPopup(null);
-    setBombSlot(null);
+    setBlast(null);
+    clearBombFx();
+    setBombMode('disabled');
     setPhase('idle');
     setSaveAvailable(hasSave());
     setScreen('menu');
@@ -250,7 +353,7 @@ export default function GameApp() {
 
   function paintTestCell(x, y) {
     const current = sessionRef.current;
-    if (!current || current.mode !== 'test' || busy) return;
+    if (!current || current.mode !== 'test' || busyRef.current) return;
     const fruits = current.fruits.map((row) => row.slice());
     const ice = current.ice.map((row) => row.slice());
     if (testTool === 'ice') ice[y][x] = 1;
@@ -266,7 +369,7 @@ export default function GameApp() {
 
   function freezeIceRow() {
     const current = sessionRef.current;
-    if (!current || current.mode !== 'test' || busy) return;
+    if (!current || current.mode !== 'test' || busyRef.current) return;
     const ice = current.ice.map((row) => row.slice());
     for (let x = 0; x < ice[iceRow].length; x += 1) ice[iceRow][x] = 1;
     setSession({ ...current, ice });
@@ -274,28 +377,29 @@ export default function GameApp() {
 
   function giveItem(item) {
     const current = sessionRef.current;
-    if (!current || busy) return;
-    const items = normalizeItems(current.items);
-    const index = items.findIndex((slot, slotIndex) => slotIndex < 2 && !slot);
-    if (index < 0) {
-      showPopup('道具栏已满', 'fail');
+    if (!current || busyRef.current) return;
+    const added = addItem(current.items, item);
+    if (!added.added) {
+      showPopup(`${ITEM_LABEL[item]}已达上限 x${ITEM_CAP}`, 'fail');
       return;
     }
-    items[index] = item;
-    setSession({ ...current, items });
+    const next = { ...current, items: added.items };
+    setSession(next);
+    if (item === 'bomb') setBombMode((mode) => (mode === 'disabled' ? 'idle' : mode));
   }
 
   function toggleSelect(x, y) {
-    if (!session || busy) return;
-    if (session.mode === 'test' && testEditing) {
+    const current = sessionRef.current;
+    if (!current || busyRef.current || bombLock.current) return;
+    if (current.mode === 'test' && testEditing) {
       paintTestCell(x, y);
       return;
     }
-    if (bombSlot != null) {
-      detonateBomb(bombSlot, x, y);
+    if (bombModeRef.current === 'armed') {
+      detonateBomb(x, y);
       return;
     }
-    if (!session.mask[y][x] || !session.fruits[y][x] || session.ice[y][x]) return;
+    if (!current.mask[y][x] || !current.fruits[y][x] || current.ice[y][x]) return;
     const exists = selection.some((cell) => cell.x === x && cell.y === y);
     let next;
     if (exists) {
@@ -311,56 +415,59 @@ export default function GameApp() {
   }
 
   async function resolveSelection(nextSelection) {
-    const result = evaluateSelection(session.mask, session.fruits, nextSelection, session.ice);
+    const current = sessionRef.current;
+    const result = evaluateSelection(current.mask, current.fruits, nextSelection, current.ice);
     if (!result.ok) {
       showPopup('失败', 'fail');
       setTriangle(null);
       setHint(false);
-      setBusy(true);
+      lockBoard();
       const runId = runRef.current;
       await wait(timerRef, 900);
       if (runRef.current !== runId) return;
       setSelection([]);
-      setBusy(false);
+      unlockBoard(current.items);
       return;
     }
 
     const runId = runRef.current;
-    setBusy(true);
+    lockBoard();
     clearHint();
+    clearBombFx();
+    setBombMode(bombModeAfterReset(current.items));
     setTriangle(nextSelection);
     setClearedKeys(new Set(result.eliminated.map(cellKey)));
     setPhase('slice');
     const gained = result.score;
     if (gained > 0) showPopup(`+${gained}`, 'gain');
-    const ice = applyIceHits(session.ice, result.frozenHits);
-    let items = normalizeItems(session.items);
-    if (session.mode !== 'test') items = rollItemDrop(items).items;
-    setSession((current) => (current ? { ...current, ice, items } : current));
+    const ice = applyIceHits(current.ice, result.frozenHits);
+    let items = normalizeItems(current.items);
+    if (current.mode !== 'test') items = rollItemDrop(items).items;
+    setSession((live) => (live ? { ...live, ice, items } : live));
 
     await wait(timerRef, SLICE_MS);
     if (runRef.current !== runId) return;
 
-    const cleared = clearCells(session.fruits, result.eliminated);
+    const cleared = clearCells(current.fruits, result.eliminated);
     setClearedKeys(new Set());
     setTriangle(null);
     setPieces(piecesFromGrid(cleared));
-    setSession((current) => (current ? { ...current, fruits: cleared, ice, items } : current));
-    await settleAndMaybeShuffle({ ...session, fruits: cleared, ice, items }, gained);
+    setSession((live) => (live ? { ...live, fruits: cleared, ice, items } : live));
+    await settleAndMaybeShuffle({ ...current, fruits: cleared, ice, items }, gained);
   }
 
-  function useMagnifier(slot) {
+  function useMagnifier() {
     const current = sessionRef.current;
-    if (!current || busy || current.items?.[slot] !== 'magnifier') return;
+    if (!current || busyRef.current || bombLock.current) return;
+    if (itemCount(current.items, 'magnifier') <= 0) return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
     const found = findLargestClearTriangle(current.mask, current.fruits, current.ice);
     if (!found) {
       showPopup('没有可提示的三角形', 'fail');
       return;
     }
-    const items = normalizeItems(current.items);
-    items[slot] = null;
-    setSession({ ...current, items });
+    const spent = spendItem(current.items, 'magnifier');
+    setSession({ ...current, items: spent.items });
     setSelection([]);
     setTriangle(found);
     setHint(true);
@@ -369,77 +476,79 @@ export default function GameApp() {
       setHint(false);
       setTriangle(null);
     }, HINT_MS);
-    setBombSlot(null);
+    clearBombFx();
+    setBombMode(bombModeAfterReset(current.items));
   }
 
-  function onItemClick(slot) {
+  function onMagnifierClick() {
+    if (skipItemClick.current) {
+      skipItemClick.current = false;
+      return;
+    }
+    useMagnifier();
+  }
+
+  function onBombClick() {
     if (skipItemClick.current) {
       skipItemClick.current = false;
       return;
     }
     const current = sessionRef.current;
-    if (!current || busy) return;
-    const item = current.items?.[slot];
-    if (item === 'magnifier') {
-      useMagnifier(slot);
-      return;
-    }
-    if (item === 'bomb') {
-      if (current.mode === 'test' && testEditing) setTestEditing(false);
-      setBombSlot((selected) => (selected === slot ? null : slot));
-      setSelection([]);
-    }
+    if (!current || busyRef.current || bombLock.current) return;
+    if (itemCount(current.items, 'bomb') <= 0) return;
+    if (bombModeRef.current === 'dragging' || bombModeRef.current === 'exploding') return;
+    if (current.mode === 'test' && testEditing) setTestEditing(false);
+    setSelection([]);
+    const nextMode = bombModeRef.current === 'armed' ? 'idle' : 'armed';
+    bombModeRef.current = nextMode;
+    setBombMode(nextMode);
+    if (nextMode !== 'armed') clearBombFx();
   }
 
-  function onBombPointerDown(slot, event) {
-    if (sessionRef.current?.items?.[slot] !== 'bomb' || busy) return;
-    bombDrag.current = { slot, x: event.clientX, y: event.clientY, moved: false };
+  function onBombPointerDown(event) {
+    const current = sessionRef.current;
+    if (!current || busyRef.current || bombLock.current) return;
+    if (itemCount(current.items, 'bomb') <= 0) return;
+    if (bombModeRef.current === 'exploding') return;
+    bombDrag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+    };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
-  function onBombPointerMove(event) {
-    const drag = bombDrag.current;
-    if (!drag) return;
-    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) drag.moved = true;
-  }
-
-  function onBombPointerUp(event) {
-    const drag = bombDrag.current;
-    bombDrag.current = null;
-    if (!drag?.moved) return;
-    skipItemClick.current = true;
-    const cell = cellFromPoint(event.clientX, event.clientY);
-    if (!cell) return;
-    detonateBomb(drag.slot, cell.x, cell.y);
-  }
-
-  async function detonateBomb(slot, x, y) {
+  async function detonateBomb(x, y) {
     const current = sessionRef.current;
-    if (!current || busy || current.items?.[slot] !== 'bomb') return;
-    if (!current.mask[y]?.[x]) return;
+    if (!current || busyRef.current || bombLock.current) return;
+    if (itemCount(current.items, 'bomb') <= 0) return;
+    if (!isValidBombCell(current.mask, { x, y })) return;
     const runId = runRef.current;
     const blasted = applyBomb(current.mask, current.fruits, current.ice, { x, y });
-    const items = normalizeItems(current.items);
-    items[slot] = null;
-    setBombSlot(null);
-    setBusy(true);
+    const spent = spendItem(current.items, 'bomb');
+    lockBoard();
     clearHint();
+    clearBombFx();
     setSelection([]);
     setTriangle(null);
+    setBombMode('exploding');
+    bombModeRef.current = 'exploding';
     setClearedKeys(new Set(blasted.cells.map(cellKey)));
-    setPhase('slice');
+    setBlast({ x, y, keys: new Set(blasted.cells.map(cellKey)) });
+    setPhase('explode');
     if (blasted.score > 0) showPopup(`+${blasted.score}`, 'gain');
-    setSession({ ...current, items });
-    await wait(timerRef, SLICE_MS);
+    setSession({ ...current, items: spent.items });
+    await wait(timerRef, EXPLODE_MS);
     if (runRef.current !== runId) return;
     setClearedKeys(new Set());
+    setBlast(null);
     setPieces(piecesFromGrid(blasted.fruits));
-    setSession((live) => (live ? { ...live, fruits: blasted.fruits, ice: blasted.ice, items } : live));
+    setSession((live) => (live ? { ...live, fruits: blasted.fruits, ice: blasted.ice, items: spent.items } : live));
     await settleAndMaybeShuffle({
       ...current,
       fruits: blasted.fruits,
       ice: blasted.ice,
-      items,
+      items: spent.items,
     }, blasted.score);
   }
 
@@ -448,6 +557,8 @@ export default function GameApp() {
     setSaveAvailable(hasSave());
     goMenu();
   }
+
+  detonateRef.current = detonateBomb;
 
   return (
     <div className="game-root">
@@ -473,16 +584,18 @@ export default function GameApp() {
             hint={hint}
             popup={popup}
             busy={busy}
-            bombSlot={bombSlot}
+            bombMode={bombMode}
+            dragPos={dragPos}
+            rangeKeys={rangeKeys}
+            blast={blast}
             settingsOpen={settingsOpen}
             testEditing={testEditing}
             testTool={testTool}
             iceRow={iceRow}
             onToggle={toggleSelect}
-            onItemClick={onItemClick}
+            onMagnifierClick={onMagnifierClick}
+            onBombClick={onBombClick}
             onBombPointerDown={onBombPointerDown}
-            onBombPointerMove={onBombPointerMove}
-            onBombPointerUp={onBombPointerUp}
             onOpenSettings={() => setSettingsOpen(true)}
             onCloseSettings={() => setSettingsOpen(false)}
             onSaveAndExit={handleSaveAndExit}
@@ -550,16 +663,18 @@ function PlayScreen({
   hint,
   popup,
   busy,
-  bombSlot,
+  bombMode,
+  dragPos,
+  rangeKeys,
+  blast,
   settingsOpen,
   testEditing,
   testTool,
   iceRow,
   onToggle,
-  onItemClick,
+  onMagnifierClick,
+  onBombClick,
   onBombPointerDown,
-  onBombPointerMove,
-  onBombPointerUp,
   onOpenSettings,
   onCloseSettings,
   onSaveAndExit,
@@ -574,7 +689,9 @@ function PlayScreen({
   const cols = session.mask[0].length;
   const testing = session.mode === 'test';
   const items = normalizeItems(session.items);
-  const bombArmed = bombSlot != null;
+  const bombArmed = bombMode === 'armed';
+  const bombDragging = bombMode === 'dragging';
+  const exploding = phase === 'explode' || bombMode === 'exploding';
 
   return (
     <section className={`play-panel${testing ? ' testing' : ''}`}>
@@ -594,7 +711,7 @@ function PlayScreen({
       </header>
 
       <div
-        className={`board-wrap phase-${phase}${bombArmed ? ' bomb-armed' : ''}`}
+        className={`board-wrap phase-${phase}${bombArmed ? ' bomb-armed' : ''}${bombDragging ? ' bomb-dragging' : ''}`}
         style={{ '--cols': cols, '--rows': rows }}
       >
         <div className="board" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
@@ -603,15 +720,17 @@ function PlayScreen({
               const key = cellKey({ x, y });
               const selected = selectedKeys.has(key);
               const frozen = session.ice[y][x] > 0;
+              const inRange = rangeKeys.has(key) || blast?.keys?.has(key);
               if (!isCell) {
                 return <div key={key} className="cell hole" data-x={x} data-y={y} />;
               }
-              const locked = busy || (frozen && !bombArmed && !(testing && testEditing));
+              const bombTargeting = bombArmed || bombDragging;
+              const locked = busy || (frozen && !bombTargeting && !(testing && testEditing));
               return (
                 <button
                   key={key}
                   type="button"
-                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}`}
+                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}${inRange && rangeKeys.has(key) ? ' blast-range' : ''}`}
                   data-x={x}
                   data-y={y}
                   data-ice={session.ice[y][x]}
@@ -627,17 +746,21 @@ function PlayScreen({
           {pieces.map((piece) => {
             const key = cellKey(piece);
             const slicing = phase === 'slice' && clearedKeys.has(key);
+            const blasting = exploding && blast?.keys?.has(key);
+            const offset = blasting ? blastOffset(piece, blast) : { dx: 0, dy: 0 };
             const falling = (piece.fromY != null && piece.fromY !== piece.y)
               || (piece.fromX != null && piece.fromX !== piece.x);
             return (
               <div
                 key={piece.id}
-                className={`fruit-piece${slicing ? ' slicing' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}`}
+                className={`fruit-piece${slicing ? ' slicing' : ''}${blasting ? ' blasting' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}`}
                 style={{
                   '--x': piece.x,
                   '--y': piece.y,
                   '--from-x': piece.fromX ?? piece.x,
                   '--from-y': piece.fromY ?? piece.y,
+                  '--dx': offset.dx,
+                  '--dy': offset.dy,
                 }}
               >
                 {slicing ? (
@@ -645,6 +768,12 @@ function PlayScreen({
                     <span className="slice-half left"><FruitIcon type={piece.fruit} /></span>
                     <span className="slice-half right"><FruitIcon type={piece.fruit} /></span>
                     <span className="slice-cut" />
+                  </>
+                ) : blasting ? (
+                  <>
+                    <span className="blast-chunk a"><FruitIcon type={piece.fruit} /></span>
+                    <span className="blast-chunk b"><FruitIcon type={piece.fruit} /></span>
+                    <span className="blast-fruit"><FruitIcon type={piece.fruit} /></span>
                   </>
                 ) : (
                   <FruitIcon type={piece.fruit} />
@@ -655,20 +784,51 @@ function PlayScreen({
         </div>
         <div className="ice-layer">
           {session.ice.map((row, y) =>
-            row.map((damage, x) => (
-              damage ? (
+            row.map((damage, x) => {
+              if (!damage) return null;
+              const blasting = exploding && blast?.keys?.has(`${x},${y}`);
+              const offset = blasting ? blastOffset({ x, y }, blast) : { dx: 0, dy: 0 };
+              return (
                 <div
                   key={`ice-${x},${y}`}
-                  className="ice-piece"
+                  className={`ice-piece${blasting ? ' blasting' : ''}`}
                   data-ice={damage}
-                  style={{ '--x': x, '--y': y }}
+                  style={{ '--x': x, '--y': y, '--dx': offset.dx, '--dy': offset.dy }}
                 >
                   <IceIcon damage={damage} />
                 </div>
-              ) : null
-            ))
+              );
+            })
           )}
         </div>
+        {exploding && blast && (
+          <div className="blast-layer">
+            <div
+              className="blast-origin"
+              style={{
+                '--x': blast.x,
+                '--y': blast.y,
+              }}
+            >
+              <span className="blast-flash" />
+              <span className="blast-shock" />
+              <span className="blast-smoke s1" />
+              <span className="blast-smoke s2" />
+              <span className="blast-smoke s3" />
+              <span className="blast-spark k1" />
+              <span className="blast-spark k2" />
+              <span className="blast-spark k3" />
+              <span className="blast-spark k4" />
+              <span className="blast-spark k5" />
+              <span className="blast-spark k6" />
+              <span className="blast-debris d1" />
+              <span className="blast-debris d2" />
+              <span className="blast-debris d3" />
+              <span className="blast-debris d4" />
+              <span className="blast-debris d5" />
+            </div>
+          </div>
+        )}
         {triangle && (
           <svg className="triangle-overlay" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none">
             <polygon
@@ -694,26 +854,47 @@ function PlayScreen({
       </div>
 
       <div className="item-bar" aria-label="道具栏">
-        {items.map((item, slot) => (
-          <button
-            key={slot}
-            type="button"
-            className={`item-slot${item ? ' filled' : ''}${bombSlot === slot ? ' armed' : ''}`}
-            data-slot={slot}
-            data-item={item || ''}
-            disabled={busy || !item}
-            aria-label={item ? `${ITEM_LABEL[item]} ${slot + 1}` : `空道具格 ${slot + 1}`}
-            onClick={() => onItemClick(slot)}
-            onPointerDown={(event) => onBombPointerDown(slot, event)}
-            onPointerMove={onBombPointerMove}
-            onPointerUp={onBombPointerUp}
-          >
-            {item === 'magnifier' && <span className="item-glyph">镜</span>}
-            {item === 'bomb' && <span className="item-glyph">弹</span>}
-            <span className="item-name">{item ? ITEM_LABEL[item] : ''}</span>
-          </button>
-        ))}
+        <button
+          type="button"
+          className={`item-slot filled${items.magnifier <= 0 ? ' depleted' : ''}`}
+          data-slot="0"
+          data-item="magnifier"
+          data-count={items.magnifier}
+          disabled={busy || items.magnifier <= 0}
+          aria-label={`${ITEM_LABEL.magnifier} x${items.magnifier}`}
+          onClick={onMagnifierClick}
+        >
+          <MagnifierIcon />
+          <span className="item-count">x{items.magnifier}</span>
+        </button>
+        <button
+          type="button"
+          className={`item-slot filled bomb-slot${items.bomb <= 0 ? ' depleted' : ''}${bombArmed ? ' armed' : ''}${bombDragging ? ' dragging' : ''}`}
+          data-slot="1"
+          data-item="bomb"
+          data-count={items.bomb}
+          data-bomb-mode={bombMode}
+          disabled={busy || items.bomb <= 0}
+          aria-label={`${ITEM_LABEL.bomb} x${items.bomb}`}
+          onClick={onBombClick}
+          onPointerDown={onBombPointerDown}
+        >
+          <BombIcon armed={bombArmed} />
+          <span className="item-count">x{items.bomb}</span>
+        </button>
+        <div className="item-slot empty" data-slot="2" aria-label="空道具格 3" />
+        <div className="item-slot empty" data-slot="3" aria-label="空道具格 4" />
       </div>
+
+      {dragPos && (
+        <img
+          className="bomb-follower"
+          src={bombUrl}
+          alt=""
+          draggable="false"
+          style={{ left: dragPos.x, top: dragPos.y }}
+        />
+      )}
 
       {testing && (
         <div className="test-tools">

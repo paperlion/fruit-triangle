@@ -1,5 +1,6 @@
 export const ITEM_SLOT_COUNT = 4;
 export const ITEM_DROP_CHANCE = 0.12;
+export const ITEM_CAP = 3;
 export const DROPPABLE_ITEMS = ['magnifier', 'bomb'];
 
 export const ITEM_LABEL = {
@@ -8,35 +9,74 @@ export const ITEM_LABEL = {
 };
 
 export function emptyItems() {
-  return [null, null, null, null];
+  return { magnifier: 0, bomb: 0 };
+}
+
+function clampCount(value) {
+  const count = Number(value);
+  if (!Number.isFinite(count) || count <= 0) return 0;
+  return Math.min(ITEM_CAP, Math.floor(count));
 }
 
 export function normalizeItems(items) {
   const next = emptyItems();
-  if (!Array.isArray(items)) return next;
-  for (let i = 0; i < 2; i += 1) {
-    if (items[i] === 'magnifier' || items[i] === 'bomb') next[i] = items[i];
+  if (!items) return next;
+  if (Array.isArray(items)) {
+    for (const item of items) {
+      if (item === 'magnifier' || item === 'bomb') next[item] += 1;
+      else if (item && typeof item === 'object') {
+        if (item.type === 'magnifier' || item.type === 'bomb') {
+          next[item.type] += clampCount(item.count ?? 1);
+        }
+      }
+    }
+    next.magnifier = clampCount(next.magnifier);
+    next.bomb = clampCount(next.bomb);
+    return next;
+  }
+  if (typeof items === 'object') {
+    next.magnifier = clampCount(items.magnifier);
+    next.bomb = clampCount(items.bomb);
   }
   return next;
 }
 
-export function firstOpenDropSlot(items) {
-  const slots = normalizeItems(items);
-  return slots.findIndex((item, index) => index < 2 && !item);
+export function itemCount(items, type) {
+  return normalizeItems(items)[type] || 0;
+}
+
+export function canHoldItem(items, type) {
+  return DROPPABLE_ITEMS.includes(type) && itemCount(items, type) < ITEM_CAP;
+}
+
+export function addItem(items, type) {
+  const next = normalizeItems(items);
+  if (!canHoldItem(next, type)) return { items: next, added: false };
+  next[type] += 1;
+  return { items: next, added: true };
+}
+
+export function spendItem(items, type) {
+  const next = normalizeItems(items);
+  if (!DROPPABLE_ITEMS.includes(type) || next[type] <= 0) {
+    return { items: next, spent: false };
+  }
+  next[type] -= 1;
+  return { items: next, spent: true };
 }
 
 /**
- * After a successful clear, drop one item with a 12% chance when slot 1 or 2 is empty.
- * Slots 3 and 4 stay empty. A full pair of usable slots drops nothing.
+ * After a successful clear, drop one item with a 12% chance.
+ * Magnifier and bomb are equally likely. A drop is kept only when that item
+ * is still under the count cap. Slots 3 and 4 stay empty.
  */
 export function rollItemDrop(items, rng = Math.random) {
-  const slots = normalizeItems(items);
-  const index = firstOpenDropSlot(slots);
-  if (index < 0) return { items: slots, dropped: null, index: -1 };
-  if (rng() >= ITEM_DROP_CHANCE) return { items: slots, dropped: null, index: -1 };
+  const next = normalizeItems(items);
+  if (rng() >= ITEM_DROP_CHANCE) return { items: next, dropped: null };
   const dropped = rng() < 0.5 ? 'magnifier' : 'bomb';
-  slots[index] = dropped;
-  return { items: slots, dropped, index };
+  if (!canHoldItem(next, dropped)) return { items: next, dropped: null };
+  next[dropped] += 1;
+  return { items: next, dropped };
 }
 
 export function bombCells(mask, center) {
@@ -48,6 +88,10 @@ export function bombCells(mask, center) {
     }
   }
   return cells;
+}
+
+export function isValidBombCell(mask, cell) {
+  return Boolean(cell && mask?.[cell.y]?.[cell.x]);
 }
 
 /**
@@ -70,4 +114,11 @@ export function applyBomb(mask, fruits, ice, center) {
     cells,
     score: scored * 10,
   };
+}
+
+export function blastOffset(cell, center) {
+  let dx = cell.x - center.x;
+  let dy = cell.y - center.y;
+  if (dx === 0 && dy === 0) dy = -0.55;
+  return { dx, dy };
 }

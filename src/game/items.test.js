@@ -8,36 +8,55 @@ import {
 } from './board.js';
 import { triangleSideLength } from './triangle.js';
 import {
+  ITEM_CAP,
+  addItem,
   applyBomb,
   bombCells,
+  canHoldItem,
   emptyItems,
+  isValidBombCell,
   normalizeItems,
   rollItemDrop,
+  spendItem,
 } from './items.js';
 import { fullMask } from './levels.js';
 
-test('a successful clear drops magnifier or bomb only into the first two slots', () => {
+test('a successful clear can stack one dropped magnifier or bomb up to the cap', () => {
   const rolls = [0.05, 0.1];
   const magnifier = rollItemDrop(emptyItems(), () => rolls.shift());
   assert.equal(magnifier.dropped, 'magnifier');
-  assert.deepEqual(magnifier.items, ['magnifier', null, null, null]);
+  assert.deepEqual(magnifier.items, { magnifier: 1, bomb: 0 });
 
   const bombRolls = [0.05, 0.9];
-  const bomb = rollItemDrop(['magnifier', null, null, null], () => bombRolls.shift());
+  const bomb = rollItemDrop({ magnifier: 1, bomb: 0 }, () => bombRolls.shift());
   assert.equal(bomb.dropped, 'bomb');
-  assert.deepEqual(bomb.items, ['magnifier', 'bomb', null, null]);
+  assert.deepEqual(bomb.items, { magnifier: 1, bomb: 1 });
+
+  const stackRolls = [0.05, 0.1];
+  const stacked = rollItemDrop({ magnifier: 1, bomb: 1 }, () => stackRolls.shift());
+  assert.equal(stacked.dropped, 'magnifier');
+  assert.deepEqual(stacked.items, { magnifier: 2, bomb: 1 });
 });
 
-test('no item drops when the chance misses, the usable slots are full, or the roll is skipped', () => {
+test('no item drops when the chance misses, the rolled item is at cap, or both items are full', () => {
   const missed = rollItemDrop(emptyItems(), () => 0.12);
   assert.equal(missed.dropped, null);
   assert.deepEqual(missed.items, emptyItems());
 
-  const full = rollItemDrop(['magnifier', 'bomb', null, null], () => 0);
-  assert.equal(full.dropped, null);
-  assert.deepEqual(full.items, ['magnifier', 'bomb', null, null]);
+  const capRolls = [0.01, 0.1];
+  const capped = rollItemDrop({ magnifier: ITEM_CAP, bomb: 1 }, () => capRolls.shift());
+  assert.equal(capped.dropped, null);
+  assert.deepEqual(capped.items, { magnifier: ITEM_CAP, bomb: 1 });
 
-  assert.deepEqual(normalizeItems(['bomb', 'magnifier', 'bomb', 'mystery']), ['bomb', 'magnifier', null, null]);
+  const full = rollItemDrop({ magnifier: ITEM_CAP, bomb: ITEM_CAP }, () => 0);
+  assert.equal(full.dropped, null);
+  assert.deepEqual(full.items, { magnifier: ITEM_CAP, bomb: ITEM_CAP });
+
+  assert.deepEqual(normalizeItems(['bomb', 'magnifier', 'bomb', 'mystery']), { magnifier: 1, bomb: 2 });
+  assert.deepEqual(normalizeItems({ magnifier: 9, bomb: -2 }), { magnifier: ITEM_CAP, bomb: 0 });
+  assert.equal(canHoldItem({ magnifier: ITEM_CAP, bomb: 0 }, 'magnifier'), false);
+  assert.equal(addItem({ magnifier: ITEM_CAP, bomb: 0 }, 'magnifier').added, false);
+  assert.equal(spendItem({ magnifier: 0, bomb: 1 }, 'bomb').items.bomb, 0);
 });
 
 test('the bomb destroys the 3 by 3 around a cell, including ice, and scores 10 per unfrozen fruit', () => {
@@ -51,6 +70,8 @@ test('the bomb destroys the 3 by 3 around a cell, including ice, and scores 10 p
   const center = bombCells(mask, { x: 4, y: 4 });
   assert.equal(center.length, 9);
   assert.equal(bombCells(mask, { x: 0, y: 0 }).length, 4);
+  assert.equal(isValidBombCell(mask, { x: 4, y: 4 }), true);
+  assert.equal(isValidBombCell(mask, { x: 10, y: 4 }), false);
 
   const blasted = applyBomb(mask, fruits, ice, { x: 4, y: 4 });
   assert.equal(blasted.score, 80);
