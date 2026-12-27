@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/game/triangle.test.js src/game/board-rules.test.js"
+    "test": "node --test src/game/triangle.test.js src/game/board-rules.test.js src/game/items.test.js"
   },
   "dependencies": {
     "react": "^18.3.1",

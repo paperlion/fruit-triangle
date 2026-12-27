@@ -1,4 +1,5 @@
 import { BOARD_SIZE, FRUIT_TYPES } from './board.js';
+import { normalizeItems } from './items.js';
 
 const SAVE_KEY = 'fruit-triangle-save-v3';
 const FRUIT_SET = new Set(FRUIT_TYPES);
@@ -45,6 +46,7 @@ export function writeSave(session) {
     mask: session.mask,
     fruits: session.fruits,
     ice: session.ice,
+    items: normalizeItems(session.items),
     savedAt: Date.now(),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -58,5 +60,6 @@ export function sessionFromSave(save) {
     mask: save.mask,
     fruits: save.fruits,
     ice: save.ice,
+    items: normalizeItems(save.items),
   };
 }

@@ -1,4 +1,5 @@
 import { BOARD_SIZE, createPlayableBoard } from './board.js';
+import { emptyItems } from './items.js';
 
 export function fullMask() {
   return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(true));
@@ -16,11 +17,19 @@ export function createEndlessSession(score = 0, rng = Math.random) {
     mask,
     fruits: createPlayableBoard(mask, rng),
     ice: emptyIce(),
+    items: emptyItems(),
   };
 }
 
-export function sessionBoardLabel() {
-  return '无尽模式';
+export function createTestSession(rng = Math.random) {
+  return {
+    ...createEndlessSession(0, rng),
+    mode: 'test',
+  };
+}
+
+export function sessionBoardLabel(session) {
+  return session?.mode === 'test' ? '测试模式' : '无尽模式';
 }
 
 export function describeMask(mask) {

@@ -402,3 +402,25 @@ export function findScoringMove(mask, fruits, ice = emptyIce(mask)) {
   }
   return null;
 }
+
+/** Largest same-kind triangle the current clear rule accepts. Ties keep the first one found. */
+export function findLargestClearTriangle(mask, fruits, ice = emptyIce(mask)) {
+  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x] && !ice[cell.y][cell.x]);
+  let best = null;
+  let bestSide = -1;
+  for (let i = 0; i < cells.length; i += 1) {
+    for (let j = i + 1; j < cells.length; j += 1) {
+      for (let k = j + 1; k < cells.length; k += 1) {
+        const trio = [cells[i], cells[j], cells[k]];
+        const result = evaluateSelection(mask, fruits, trio, ice);
+        if (!result.ok || result.eliminated.length === 0) continue;
+        const side = triangleSideLength(trio[0], trio[1], trio[2]);
+        if (side > bestSide) {
+          bestSide = side;
+          best = trio;
+        }
+      }
+    }
+  }
+  return best;
+}

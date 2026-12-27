@@ -419,6 +419,97 @@ h1 {
   stroke-width: 0.08;
 }
 
+.triangle-fill.hint {
+  fill: rgba(58, 160, 255, 0.28);
+  stroke: #1d6fd1;
+}
+
+.item-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.item-slot {
+  min-height: 58px;
+  border: 2px dashed #d5c4ae;
+  border-radius: 14px;
+  background: #f7f1e6;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+  touch-action: none;
+}
+
+.item-slot.filled {
+  border-style: solid;
+  border-color: #e0b15a;
+  background: #fff6df;
+}
+
+.item-slot.armed {
+  outline: 3px solid #ff8a3d;
+}
+
+.item-slot:disabled {
+  opacity: 1;
+}
+
+.item-glyph {
+  font-weight: 800;
+  font-size: 18px;
+}
+
+.item-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.board-wrap.bomb-armed .cell.fruit {
+  cursor: crosshair;
+}
+
+.play-panel.testing .board-wrap {
+  max-height: 42dvh;
+}
+
+.test-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.test-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tool-btn,
+.tool-row {
+  min-height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: #eef4ea;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tool-btn.on {
+  background: #ffe0b8;
+}
+
+.tool-row select {
+  margin-left: 4px;
+  font: inherit;
+}
+
 .overlay-card,
 .modal-card {
   background: #fff;
