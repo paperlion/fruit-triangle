@@ -34,62 +34,24 @@ export function isIsoscelesRightTriangle(a, b, c) {
   );
 }
 
-/** Cell-center test: strictly inside, never on an edge or vertex. */
-export function isStrictlyInside(point, a, b, c) {
-  const o1 = orient(a, b, point);
-  const o2 = orient(b, c, point);
-  const o3 = orient(c, a, point);
-  if (o1 === 0 || o2 === 0 || o3 === 0) return false;
-  const hasNeg = o1 < 0 || o2 < 0 || o3 < 0;
-  const hasPos = o1 > 0 || o2 > 0 || o3 > 0;
-  return !(hasNeg && hasPos);
-}
-
 /**
- * True when the segment between cell centers a and b meets the closed
- * unit square of `cell`. Touching a corner or clipping an edge counts.
+ * Clear test for fruit point P against triangle A, B, C.
+ * d1 = AB × AP, d2 = BC × BP, d3 = CA × CP.
+ * P is cleared when the three values are all >= 0 or all <= 0.
  */
-export function segmentCrossesCell(a, b, cell) {
-  const minX = cell.x - 0.5;
-  const maxX = cell.x + 0.5;
-  const minY = cell.y - 0.5;
-  const maxY = cell.y + 0.5;
-  let t0 = 0;
-  let t1 = 1;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const slabs = [
-    [-dx, a.x - minX],
-    [dx, maxX - a.x],
-    [-dy, a.y - minY],
-    [dy, maxY - a.y],
-  ];
-  for (const [p, q] of slabs) {
-    if (p === 0) {
-      if (q < 0) return false;
-      continue;
-    }
-    const r = q / p;
-    if (p < 0) {
-      if (r > t1) return false;
-      if (r > t0) t0 = r;
-    } else {
-      if (r < t0) return false;
-      if (r < t1) t1 = r;
-    }
-  }
-  return t0 <= t1;
+export function crossProducts(a, b, c, p) {
+  return {
+    d1: orient(a, b, p),
+    d2: orient(b, c, p),
+    d3: orient(c, a, p),
+  };
 }
 
-/** Vertices, edge cells the three sides cross, and cells strictly inside. */
-export function cellClearedByTriangle(cell, a, b, c) {
-  if (samePoint(cell, a) || samePoint(cell, b) || samePoint(cell, c)) return true;
-  if (isStrictlyInside(cell, a, b, c)) return true;
-  return (
-    segmentCrossesCell(a, b, cell) ||
-    segmentCrossesCell(b, c, cell) ||
-    segmentCrossesCell(c, a, cell)
-  );
+export function isInsideOrOnBoundary(p, a, b, c) {
+  const { d1, d2, d3 } = crossProducts(a, b, c, p);
+  const allNonNegative = d1 >= 0 && d2 >= 0 && d3 >= 0;
+  const allNonPositive = d1 <= 0 && d2 <= 0 && d3 <= 0;
+  return allNonNegative || allNonPositive;
 }
 
 export function findRightAngleVertex(a, b, c) {

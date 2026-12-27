@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  crossProducts,
+  isInsideOrOnBoundary,
   isIsoscelesRightTriangle,
-  isStrictlyInside,
-  segmentCrossesCell,
 } from './triangle.js';
 import {
   applyGravity,
@@ -31,17 +31,25 @@ test('rejects non-isosceles, non-right, and collinear triples', () => {
   assert.equal(isIsoscelesRightTriangle({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }), false);
 });
 
-test('strictly interior cell centers stay inside and edge centers do not', () => {
+test('cross products clear a point only when all three share a sign or are zero', () => {
   const a = { x: 0, y: 0 };
   const b = { x: 3, y: 0 };
   const c = { x: 0, y: 3 };
-  assert.equal(isStrictlyInside({ x: 1, y: 1 }, a, b, c), true);
-  assert.equal(isStrictlyInside({ x: 1, y: 0 }, a, b, c), false);
-  assert.equal(isStrictlyInside({ x: 1, y: 2 }, a, b, c), false);
-  assert.equal(isStrictlyInside(a, a, b, c), false);
+
+  assert.deepEqual(crossProducts(a, b, c, { x: 1, y: 1 }), { d1: 3, d2: 3, d3: 3 });
+  assert.equal(isInsideOrOnBoundary({ x: 1, y: 1 }, a, b, c), true);
+
+  assert.deepEqual(crossProducts(a, b, c, { x: 1, y: 0 }), { d1: 0, d2: 6, d3: 3 });
+  assert.equal(isInsideOrOnBoundary({ x: 1, y: 0 }, a, b, c), true);
+
+  assert.deepEqual(crossProducts(a, b, c, a), { d1: 0, d2: 9, d3: 0 });
+  assert.equal(isInsideOrOnBoundary(a, a, b, c), true);
+
+  assert.deepEqual(crossProducts(a, b, c, { x: 3, y: 3 }), { d1: 9, d2: -9, d3: 9 });
+  assert.equal(isInsideOrOnBoundary({ x: 3, y: 3 }, a, b, c), false);
 });
 
-test('valid clear scores 10 per fruit and removes interior, edges, and vertices', () => {
+test('valid clear scores 10 per fruit whose grid point is inside or on the boundary', () => {
   const mask = maskFromRows(['####', '####', '####', '####']);
   const fruits = [
     ['apple', 'orange', 'lemon', 'grape'],
@@ -56,42 +64,39 @@ test('valid clear scores 10 per fruit and removes interior, edges, and vertices'
   ]);
   assert.equal(result.ok, true);
   const keys = new Set(result.eliminated.map((cell) => `${cell.x},${cell.y}`));
-  assert.equal(keys.has('1,1'), true, 'interior fruit');
-  assert.equal(keys.has('1,0'), true, 'horizontal edge fruit');
-  assert.equal(keys.has('2,0'), true, 'horizontal edge fruit');
-  assert.equal(keys.has('0,1'), true, 'vertical edge fruit');
-  assert.equal(keys.has('0,2'), true, 'vertical edge fruit');
-  assert.equal(keys.has('2,1'), true, 'diagonal edge fruit whose center is on the line');
+  assert.equal(keys.has('1,1'), true, 'interior grid point');
+  assert.equal(keys.has('1,0'), true, 'point on the horizontal edge');
+  assert.equal(keys.has('0,1'), true, 'point on the vertical edge');
+  assert.equal(keys.has('2,1'), true, 'point on the diagonal edge');
   assert.equal(keys.has('0,0'), true, 'vertex');
   assert.equal(keys.has('3,0'), true, 'vertex');
   assert.equal(keys.has('0,3'), true, 'vertex');
-  assert.equal(keys.has('3,3'), false, 'fruit outside the triangle stays');
-  assert.equal(result.score, result.eliminated.length * 10);
-  assert.ok(result.eliminated.length > 1);
+  assert.equal(keys.has('3,3'), false, 'grid point outside the triangle stays');
+  assert.equal(keys.has('3,1'), false, 'grid point outside the triangle stays');
+  assert.equal(result.eliminated.length, 10);
+  assert.equal(result.score, 100);
 });
 
-test('diagonal edge clears board cells the segment clips, not only centers on the line', () => {
+test('a grid point outside the triangle is not cleared just because a diagonal passes nearby', () => {
   const a = { x: 0, y: 0 };
   const b = { x: 4, y: 0 };
   const c = { x: 0, y: 4 };
-  assert.equal(isStrictlyInside({ x: 4, y: 1 }, a, b, c), false);
-  assert.equal(segmentCrossesCell(b, c, { x: 4, y: 1 }), true);
-  assert.equal(segmentCrossesCell(b, c, { x: 3, y: 2 }), true);
-  assert.equal(segmentCrossesCell(b, c, { x: 4, y: 4 }), false);
+  assert.deepEqual(crossProducts(a, b, c, { x: 4, y: 1 }), { d1: 4, d2: -4, d3: 16 });
+  assert.equal(isInsideOrOnBoundary({ x: 4, y: 1 }, a, b, c), false);
+  assert.equal(isInsideOrOnBoundary({ x: 2, y: 2 }, a, b, c), true);
 
   const mask = maskFromRows(['#####', '#####', '#####', '#####', '#####']);
   const fruits = mask.map((row) => row.map((cell) => (cell ? 'apple' : null)));
   const cleared = fruitsClearedByTriangle(mask, fruits, a, b, c);
   const keys = new Set(cleared.map((cell) => `${cell.x},${cell.y}`));
-  assert.equal(keys.has('4,1'), true);
-  assert.equal(keys.has('3,2'), true);
-  assert.equal(keys.has('1,4'), true);
+  assert.equal(keys.has('2,2'), true);
+  assert.equal(keys.has('4,1'), false);
+  assert.equal(keys.has('3,2'), false);
   assert.equal(keys.has('4,4'), false);
 
   const result = evaluateSelection(mask, fruits, [a, b, c]);
   assert.equal(result.ok, true);
   assert.equal(result.score, result.eliminated.length * 10);
-  assert.equal(result.eliminated.some((cell) => cell.x === 4 && cell.y === 1), true);
 });
 
 test('invalid selection is rejected', () => {
@@ -129,7 +134,7 @@ test('gravity and refill stay inside the board shape', () => {
   assert.equal(filled[0][2], 'apple');
 });
 
-test('hole cells are never cleared, even when an edge crosses them', () => {
+test('hole cells are never cleared', () => {
   const mask = maskFromRows(['####', '#.##', '####', '####']);
   const fruits = mask.map((row) => row.map((cell) => (cell ? 'apple' : null)));
   const cleared = fruitsClearedByTriangle(

@@ -255,7 +255,7 @@ function MenuScreen({ saveAvailable, onContinue, onStart, onExit }) {
         🍎 🍊 🍋 🍇 🍑 🥝
       </div>
       <h1>水果三角乐</h1>
-      <p className="subtitle">点选三颗水果，连成等腰直角三角形，消除三角形内、边上和顶点的果实</p>
+      <p className="subtitle">点选三颗水果，连成等腰直角三角形，消除格子坐标在三角形内或边上的果实</p>
       <div className="menu-actions">
         {saveAvailable && (
           <button type="button" className="btn primary" onClick={onContinue}>
@@ -403,7 +403,7 @@ function PlayScreen({
         )}
       </div>
 
-      <p className="hint">已选 {selection.length} / 3 · 消除三角形内部、三条边上和三个顶点的水果</p>
+      <p className="hint">已选 {selection.length} / 3 · 格子坐标在三角形内或边上的水果会消除</p>
 
       {won && (
         <div className="overlay-card">

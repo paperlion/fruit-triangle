@@ -1,4 +1,4 @@
-import { cellClearedByTriangle, isIsoscelesRightTriangle } from './triangle.js';
+import { isInsideOrOnBoundary, isIsoscelesRightTriangle } from './triangle.js';
 
 export const FRUIT_TYPES = ['apple', 'orange', 'lemon', 'grape', 'peach', 'kiwi'];
 
@@ -50,15 +50,14 @@ export function cellKey(cell) {
 }
 
 /**
- * Fruits cleared by a valid triangle: interior, the three edges, and the
- * three vertices. Diagonal edges include every board cell the segment
- * crosses or clips, not only cells whose centers lie on the line.
+ * Clear a board fruit when its grid point is inside the triangle or on
+ * the boundary: the three edge cross products are all >= 0 or all <= 0.
  */
 export function fruitsClearedByTriangle(mask, fruits, a, b, c) {
   const cleared = [];
   for (const cell of listCells(mask)) {
     if (!fruits[cell.y][cell.x]) continue;
-    if (cellClearedByTriangle(cell, a, b, c)) cleared.push(cell);
+    if (isInsideOrOnBoundary(cell, a, b, c)) cleared.push(cell);
   }
   return cleared;
 }
