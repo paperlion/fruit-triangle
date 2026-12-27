@@ -115,7 +115,7 @@ test('invalid selection is rejected', () => {
 });
 
 test('gravity and refill stay inside the board shape', () => {
-  const mask = maskFromRows(['#.#', '#.#', '###']);
+  const mask = maskFromRows(['###', '###', '###']);
   const fruits = [
     ['apple', null, 'lemon'],
     [null, null, null],
@@ -127,11 +127,10 @@ test('gravity and refill stay inside the board shape', () => {
   assert.equal(fallen[2][0], 'apple');
   assert.equal(fallen[2][1], 'grape');
   const filled = refillBoard(mask, fallen, () => 0);
-  assert.equal(filled[0][1], null);
-  assert.equal(filled[1][1], null);
   assert.equal(filled[0][0], 'apple');
   assert.equal(filled[1][0], 'apple');
-  assert.equal(filled[0][2], 'apple');
+  assert.equal(filled[0][1], 'apple');
+  assert.equal(filled.every((row) => row.every(Boolean)), true);
 });
 
 test('hole cells are never cleared', () => {

@@ -12,6 +12,8 @@ import {
   freezeRandomInnerCell,
   hasScoringMove,
   planGravity,
+  planRefill,
+  settleBoard,
   shuffleFruits,
 } from './board.js';
 import { createEndlessSession, fullMask } from './levels.js';
@@ -137,7 +139,7 @@ test('shuffle leaves ice and its damage in place', () => {
   assert.equal(typeof before, 'string');
 });
 
-test('fruit falls past a frozen cell into the empty cell below', () => {
+test('ice splits a column and the fruit above it does not fall through', () => {
   const mask = fullMask();
   const fruits = mask.map((row) => row.map(() => null));
   const ice = mask.map((row) => row.map(() => 0));
@@ -146,25 +148,179 @@ test('fruit falls past a frozen cell into the empty cell below', () => {
   ice[6][0] = 1;
   const fallen = planGravity(mask, fruits, ice).fruits;
   assert.equal(fallen[6][0], 'banana');
-  assert.equal(fallen[9][0], 'apple');
-  assert.equal(fallen[2][0], null);
+  assert.equal(fallen[7][0], null);
+  assert.equal(fallen[8][0], null);
+  assert.equal(fallen[9][0], null);
+  assert.equal(fallen.flat().includes('apple'), true);
   assert.equal(ice[6][0], 1);
+
+  const settled = settleBoard(mask, fruits, () => 0, ice);
+  assert.equal(settled.every((row) => row.every(Boolean)), true);
+  assert.equal(settled[6][0], 'banana');
 });
 
-test('an empty cell below ice can fill from the upper left or upper right', () => {
+test('diagonal fall prefers the upper-left fruit', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'kiwi'));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[8][1] = null;
+  ice[7][1] = 1;
+  fruits[7][1] = 'banana';
+  fruits[7][0] = 'apple';
+  fruits[7][2] = 'grape';
+  const fallen = planGravity(mask, fruits, ice).fruits;
+  assert.equal(fallen[8][1], 'apple');
+  assert.equal(fallen[7][0], 'kiwi');
+  assert.equal(fallen[7][2], 'grape');
+  assert.equal(fallen[7][1], 'banana');
+});
+
+test('an edge hole can fill from its only diagonal', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'kiwi'));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[8][0] = null;
+  ice[7][0] = 1;
+  fruits[7][0] = 'banana';
+  fruits[7][1] = 'apple';
+  const left = planGravity(mask, fruits, ice).fruits;
+  assert.equal(left[8][0], 'apple');
+  assert.equal(left[7][0], 'banana');
+
+  fruits[8][0] = 'kiwi';
+  ice[7][0] = 0;
+  fruits[7][0] = 'kiwi';
+  fruits[7][1] = 'kiwi';
+  fruits[8][9] = null;
+  ice[7][9] = 1;
+  fruits[7][9] = 'banana';
+  fruits[7][8] = 'apple';
+  const right = planGravity(mask, fruits, ice).fruits;
+  assert.equal(right[8][9], 'apple');
+  assert.equal(right[7][9], 'banana');
+});
+
+test('ice is not swapped, and a hole blocked by ice on both diagonals stays empty until refill', () => {
   const mask = fullMask();
   const fruits = mask.map((row) => row.map(() => null));
   const ice = mask.map((row) => row.map(() => 0));
-  fruits[1][1] = 'banana';
-  ice[1][1] = 1;
-  fruits[1][0] = 'apple';
-  fruits[2][0] = 'kiwi';
+  fruits[4][1] = 'banana';
+  ice[4][1] = 1;
+  fruits[4][0] = 'apple';
+  ice[4][0] = 1;
+  fruits[4][2] = 'grape';
+  ice[4][2] = 1;
+  fruits[5][1] = null;
   const fallen = planGravity(mask, fruits, ice).fruits;
-  assert.equal(fallen[1][1], 'banana');
-  assert.equal(fallen[9][1], 'apple');
-  assert.equal(fallen[1][0], null);
-  assert.equal(fallen[9][0], 'kiwi');
-  assert.equal(ice[1][1], 1);
+  assert.equal(fallen[4][1], 'banana');
+  assert.equal(fallen[4][0], 'apple');
+  assert.equal(fallen[4][2], 'grape');
+  assert.equal(fallen[5][1], null);
+
+  const settled = settleBoard(mask, fruits, () => 0, ice);
+  assert.equal(settled.every((row) => row.every(Boolean)), true);
+  assert.equal(settled[4][0], 'apple');
+  assert.equal(settled[4][1], 'banana');
+  assert.equal(settled[4][2], 'grape');
+});
+
+test('a repeated fall fills a hole that one diagonal scan leaves', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'kiwi'));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[9][3] = null;
+  ice[8][3] = 1;
+  fruits[8][3] = 'banana';
+  ice[8][4] = 1;
+  fruits[8][4] = 'blueberry';
+  fruits[8][2] = null;
+  ice[7][2] = 1;
+  fruits[7][2] = 'grape';
+  fruits[7][1] = 'apple';
+  const fallen = planGravity(mask, fruits, ice).fruits;
+  assert.equal(fallen[9][3], 'apple');
+  assert.equal(fallen[8][2], 'kiwi');
+  assert.equal(fallen[8][3], 'banana');
+  assert.equal(fallen[7][1], 'kiwi');
+});
+
+test('upper-left preference leaves the upper-right fruit for the hole that still needs it', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'kiwi'));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[8][2] = null;
+  fruits[8][4] = null;
+  ice[7][2] = 1;
+  fruits[7][2] = 'banana';
+  ice[7][4] = 1;
+  fruits[7][4] = 'blueberry';
+  ice[7][5] = 1;
+  fruits[7][5] = 'grape';
+  fruits[7][1] = 'apple';
+  fruits[7][3] = 'grape';
+  const fallen = planGravity(mask, fruits, ice).fruits;
+  assert.equal(fallen[8][2], 'apple');
+  assert.equal(fallen[8][4], 'grape');
+  assert.equal(fallen[7][2], 'banana');
+  assert.equal(fallen[7][4], 'blueberry');
+});
+
+test('a shared fruit can leave a sealed hole until refill', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'kiwi'));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[8][1] = null;
+  fruits[8][3] = null;
+  for (const x of [0, 1, 3, 4]) {
+    ice[7][x] = 1;
+    fruits[7][x] = 'banana';
+  }
+  for (const x of [1, 2, 3]) {
+    ice[6][x] = 1;
+    fruits[6][x] = 'grape';
+  }
+  fruits[7][2] = 'apple';
+  const fallen = planGravity(mask, fruits, ice).fruits;
+  assert.equal(fallen[8][1], 'apple');
+  assert.equal(fallen[8][3], null);
+  assert.equal(fallen[7][2], null);
+  assert.equal(fallen[6][2], 'grape');
+
+  const settled = settleBoard(mask, fruits, () => 0, ice);
+  assert.equal(settled.every((row) => row.every(Boolean)), true);
+  assert.equal(settled[6][2], 'grape');
+  assert.equal(settled[7][0], 'banana');
+});
+
+test('fruit under ice stays put when the cells below it are cleared', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'kiwi'));
+  const ice = mask.map((row) => row.map(() => 0));
+  ice[5][4] = 1;
+  fruits[5][4] = 'banana';
+  fruits[6][4] = null;
+  fruits[7][4] = null;
+  fruits[8][4] = null;
+  fruits[9][4] = null;
+  const fallen = planGravity(mask, fruits, ice).fruits;
+  assert.equal(fallen[5][4], 'banana');
+  const settled = settleBoard(mask, fruits, () => 0, ice);
+  assert.equal(settled[5][4], 'banana');
+  assert.equal(settled.every((row) => row.every(Boolean)), true);
+});
+
+test('top refill does not spawn into an occupied or iced cell', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'banana'));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[0][0] = null;
+  fruits[3][3] = 'grape';
+  ice[3][3] = 1;
+  const filled = planRefill(mask, fruits, () => 0, ice).fruits;
+  assert.equal(filled[0][0], 'apple');
+  assert.equal(filled[0][1], 'banana');
+  assert.equal(filled[3][3], 'grape');
+  assert.equal(filled.every((row) => row.every(Boolean)), true);
 });
 
 test('a cover scores unfrozen fruit and leaves the frozen fruit', () => {

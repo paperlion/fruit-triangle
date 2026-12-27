@@ -185,71 +185,27 @@ export function refillBoard(mask, fruits, rng = Math.random) {
 }
 
 export function settleBoard(mask, fruits, rng = Math.random, ice = emptyIce(mask)) {
-  return refillBoard(mask, applyGravity(mask, fruits, ice), rng);
+  return planRefill(mask, applyGravity(mask, fruits, ice), rng, ice).fruits;
 }
 
 /**
- * Ice stays on its cell and keeps its fruit.
- * Other fruit falls straight down, passing a frozen cell, into empty cells below.
- * If a column cannot fill an empty cell from above, fruit may slide in from
- * the upper-left or upper-right.
+ * Ice stays on its cell, keeps its fruit, and blocks the column.
+ * Movable fruit falls straight down, then slides from the upper-left
+ * or, if that cell cannot supply, the upper-right. The two steps repeat
+ * until nothing moves.
  */
 export function planGravity(mask, fruits, ice = emptyIce(mask)) {
   const next = cloneGrid(fruits);
   const { rows, cols } = boardSize(mask);
   const origin = next.map((row, y) => row.map((fruit, x) => (fruit ? { x, y } : null)));
-  const frozen = (x, y) => Boolean(ice[y]?.[x]);
 
   let moved = true;
   let guard = 0;
-  while (moved && guard < rows * cols * 6) {
+  while (moved && guard < rows * cols * rows) {
     moved = false;
     guard += 1;
-
-    for (let y = rows - 2; y >= 0; y -= 1) {
-      for (let x = 0; x < cols; x += 1) {
-        if (!mask[y][x] || !next[y][x] || frozen(x, y)) continue;
-        let target = -1;
-        for (let below = y + 1; below < rows; below += 1) {
-          if (!mask[below][x]) continue;
-          if (frozen(x, below)) continue;
-          if (!next[below][x]) {
-            target = below;
-            break;
-          }
-          break;
-        }
-        if (target < 0) continue;
-        next[target][x] = next[y][x];
-        origin[target][x] = origin[y][x];
-        next[y][x] = null;
-        origin[y][x] = null;
-        moved = true;
-      }
-    }
-
-    for (let y = 1; y < rows; y += 1) {
-      for (let x = 0; x < cols; x += 1) {
-        if (!mask[y][x] || frozen(x, y) || next[y][x]) continue;
-        const aboveY = y - 1;
-        if (mask[aboveY][x] && !frozen(x, aboveY) && next[aboveY][x]) continue;
-        const sources = [
-          { x: x - 1, y: aboveY },
-          { x: x + 1, y: aboveY },
-        ];
-        for (const src of sources) {
-          if (src.x < 0 || src.x >= cols || !mask[src.y][src.x]) continue;
-          if (!next[src.y][src.x] || frozen(src.x, src.y)) continue;
-          if (canFallStraight(mask, next, ice, src.x, src.y)) continue;
-          next[y][x] = next[src.y][src.x];
-          origin[y][x] = origin[src.y][src.x];
-          next[src.y][src.x] = null;
-          origin[src.y][src.x] = null;
-          moved = true;
-          break;
-        }
-      }
-    }
+    if (fallStraight(mask, next, ice, origin)) moved = true;
+    if (diagonalFall(next, ice, origin)) moved = true;
   }
 
   const settled = [];
@@ -266,21 +222,90 @@ export function planGravity(mask, fruits, ice = emptyIce(mask)) {
   return { fruits: next, moves: settled };
 }
 
-function canFallStraight(mask, fruits, ice, x, y) {
-  for (let below = y + 1; below < mask.length; below += 1) {
-    if (!mask[below][x]) continue;
-    if (ice[below][x]) continue;
-    return !fruits[below][x];
+function fallStraight(mask, grid, ice, origin) {
+  const { rows, cols } = boardSize(mask);
+  let moved = false;
+  for (let x = 0; x < cols; x += 1) {
+    let y = rows - 1;
+    while (y >= 0) {
+      if (!mask[y][x] || ice[y][x]) {
+        y -= 1;
+        continue;
+      }
+      let top = y;
+      while (top >= 0 && mask[top][x] && !ice[top][x]) top -= 1;
+      const slots = [];
+      for (let row = y; row > top; row -= 1) slots.push(row);
+      const stack = [];
+      for (const row of slots) {
+        if (grid[row][x]) stack.push({ fruit: grid[row][x], from: origin[row][x] });
+      }
+      slots.forEach((row, index) => {
+        const item = stack[index] || null;
+        const fruit = item ? item.fruit : null;
+        if (grid[row][x] !== fruit) moved = true;
+        grid[row][x] = fruit;
+        origin[row][x] = item ? item.from : null;
+      });
+      y = top;
+    }
   }
-  return false;
+  return moved;
 }
 
-/** New fruits fill empty cells. A frozen cell also keeps a fruit. */
-export function planRefill(mask, fruits, rng = Math.random) {
-  const next = cloneGrid(fruits);
+/** Empty cell takes the upper-left movable fruit, otherwise the upper-right. */
+function diagonalFall(grid, ice, origin) {
+  const rows = grid.length;
+  const cols = grid[0].length;
+  let moved = false;
+  for (let r = rows - 1; r > 0; r -= 1) {
+    for (let c = 0; c < cols; c += 1) {
+      if (ice[r][c] || grid[r][c]) continue;
+      const source = diagonalSource(grid, ice, r, c);
+      if (!source) continue;
+      grid[r][c] = grid[source.y][source.x];
+      origin[r][c] = origin[source.y][source.x];
+      grid[source.y][source.x] = null;
+      origin[source.y][source.x] = null;
+      moved = true;
+    }
+  }
+  return moved;
+}
+
+function diagonalSource(grid, ice, r, c) {
+  if (c > 0 && grid[r - 1][c - 1] && !ice[r - 1][c - 1]) return { x: c - 1, y: r - 1 };
+  if (c + 1 < grid[0].length && grid[r - 1][c + 1] && !ice[r - 1][c + 1]) {
+    return { x: c + 1, y: r - 1 };
+  }
+  return null;
+}
+
+/**
+ * Spawn only on an empty top cell that is not iced, then let gravity run again.
+ * A hole that falling cannot reach is filled afterward so the board is full
+ * and every iced cell still has a fruit.
+ */
+export function planRefill(mask, fruits, rng = Math.random, ice = emptyIce(mask)) {
+  let next = cloneGrid(fruits);
   const spawns = [];
+  const cols = mask[0].length;
+  let guard = 0;
+  while (guard < mask.length * cols) {
+    guard += 1;
+    let spawned = false;
+    for (let x = 0; x < cols; x += 1) {
+      if (!mask[0][x] || ice[0][x] || next[0][x]) continue;
+      const fruit = randomFruit(rng);
+      next[0][x] = fruit;
+      spawns.push({ fruit, x, y: 0 });
+      spawned = true;
+    }
+    if (!spawned) break;
+    next = planGravity(mask, next, ice).fruits;
+  }
   for (let y = 0; y < mask.length; y += 1) {
-    for (let x = 0; x < mask[y].length; x += 1) {
+    for (let x = 0; x < cols; x += 1) {
       if (!mask[y][x] || next[y][x]) continue;
       const fruit = randomFruit(rng);
       next[y][x] = fruit;

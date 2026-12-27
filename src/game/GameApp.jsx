@@ -101,19 +101,14 @@ export default function GameApp() {
     await wait(timerRef, FALL_MS);
     if (runRef.current !== runId) return;
 
-    const refill = planRefill(baseSession.mask, gravity.fruits);
+    const refill = planRefill(baseSession.mask, gravity.fruits, Math.random, baseSession.ice);
     fruits = refill.fruits;
     setPhase('drop');
-    setPieces([
-      ...piecesFromGrid(gravity.fruits),
-      ...refill.spawns.map((spawn, index) => ({
-        id: `drop-${index}`,
-        fruit: spawn.fruit,
-        x: spawn.x,
-        y: spawn.y,
-        fromY: -1.4,
-      })),
-    ]);
+    setPieces(piecesFromGrid(fruits).map((piece) => (
+      gravity.fruits[piece.y][piece.x]
+        ? piece
+        : { ...piece, id: `drop-${piece.x},${piece.y}`, fromY: -1.4 }
+    )));
     await wait(timerRef, DROP_MS);
     if (runRef.current !== runId) return;
 
