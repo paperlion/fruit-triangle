@@ -66,9 +66,15 @@ button {
 }
 
 .hero-fruits {
-  font-size: 30px;
-  letter-spacing: 2px;
-  white-space: nowrap;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.hero-fruits .fruit-icon,
+.hero-fruits svg {
+  width: 36px;
+  height: 36px;
 }
 
 h1,
@@ -215,7 +221,7 @@ h1 {
   position: relative;
   width: 100%;
   aspect-ratio: var(--cols) / var(--rows);
-  max-height: 62dvh;
+  max-height: 58dvh;
   margin: 0 auto;
 }
 
@@ -223,42 +229,109 @@ h1 {
   display: grid;
   width: 100%;
   height: 100%;
-  gap: 4px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #6b3e22;
+  border: 3px solid #5a3016;
+  border-radius: 12px;
 }
 
 .cell {
-  border: 0;
-  border-radius: 12px;
+  border: 2px solid #5c3318;
+  border-radius: 5px;
   min-width: 0;
   min-height: 0;
   padding: 0;
+  background: #a56a3a;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.28);
 }
 
 .cell.hole {
-  background: transparent;
+  background: #8a5530;
 }
 
 .cell.fruit {
-  background: #fff;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.06);
-  font-size: clamp(18px, 6.4vw, 30px);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .cell.fruit.selected {
-  outline: 3px solid #ff8a3d;
-  background: #fff4e8;
-  transform: scale(1.04);
+  outline: 2px solid #ffe08a;
+  background: #c4844a;
 }
 
 .cell.fruit:disabled {
   opacity: 1;
 }
 
-.cell.fruit.clearing {
-  animation: pop 0.45s ease forwards;
+.fruit-layer {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+}
+
+.fruit-piece {
+  position: absolute;
+  width: calc(100% / var(--cols));
+  height: calc(100% / var(--rows));
+  left: calc(var(--x) * 100% / var(--cols));
+  top: calc(var(--y) * 100% / var(--rows));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fruit-piece.moving {
+  animation: fruit-fall 0.4s ease forwards;
+}
+
+.fruit-piece.shuffling {
+  animation: fruit-shuffle 0.52s ease;
+}
+
+.fruit-icon,
+.fruit-icon svg {
+  width: 86%;
+  height: 86%;
+  display: block;
+}
+
+.slice-half {
+  position: absolute;
+  inset: 8%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slice-half .fruit-icon,
+.slice-half svg {
+  width: 100%;
+  height: 100%;
+}
+
+.slice-half.left {
+  clip-path: polygon(0 0, 62% 0, 34% 100%, 0 100%);
+  animation: slice-left 0.68s ease forwards;
+}
+
+.slice-half.right {
+  clip-path: polygon(62% 0, 100% 0, 100% 100%, 34% 100%);
+  animation: slice-right 0.68s ease forwards;
+}
+
+.slice-cut {
+  position: absolute;
+  left: 42%;
+  top: 2%;
+  width: 4px;
+  height: 96%;
+  background: #fffdf6;
+  transform: rotate(22deg);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.95);
+  animation: slice-flash 0.68s ease forwards;
 }
 
 .triangle-overlay {
@@ -298,11 +371,37 @@ h1 {
   padding: 16px;
 }
 
-@keyframes pop {
-  to {
-    transform: scale(0.2);
-    opacity: 0;
+@keyframes fruit-fall {
+  from {
+    top: calc(var(--from-y) * 100% / var(--rows));
   }
+  to {
+    top: calc(var(--y) * 100% / var(--rows));
+  }
+}
+
+@keyframes fruit-shuffle {
+  0% { transform: scale(1) rotate(0deg); }
+  40% { transform: scale(0.72) rotate(12deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes slice-left {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  35% { transform: translate(-28%, 8%) rotate(-18deg); opacity: 1; }
+  100% { transform: translate(-70%, 28%) rotate(-36deg); opacity: 0; }
+}
+
+@keyframes slice-right {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  35% { transform: translate(28%, 10%) rotate(16deg); opacity: 1; }
+  100% { transform: translate(70%, 32%) rotate(34deg); opacity: 0; }
+}
+
+@keyframes slice-flash {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {

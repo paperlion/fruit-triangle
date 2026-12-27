@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FRUIT_EMOJI,
+  FRUIT_LABEL,
   cellKey,
   clearCells,
   evaluateSelection,
-  settleBoard,
+  hasScoringMove,
+  planGravity,
+  planRefill,
+  shuffleFruits,
 } from './board.js';
+import FruitIcon from './FruitIcon.jsx';
 import {
   CLASSIC_LEVELS,
   createClassicSession,
@@ -15,7 +19,10 @@ import {
 } from './levels.js';
 import { hasSave, loadSave, sessionFromSave, writeSave } from './save.js';
 
-const SHOW_MS = 700;
+const SLICE_MS = 820;
+const FALL_MS = 420;
+const DROP_MS = 420;
+const SHUFFLE_MS = 560;
 
 function cloneSession(session) {
   return {
@@ -23,6 +30,23 @@ function cloneSession(session) {
     mask: session.mask.map((row) => row.slice()),
     fruits: session.fruits.map((row) => row.slice()),
   };
+}
+
+function wait(timerRef, ms) {
+  return new Promise((resolve) => {
+    timerRef.current = setTimeout(resolve, ms);
+  });
+}
+
+function piecesFromGrid(fruits) {
+  const pieces = [];
+  for (let y = 0; y < fruits.length; y += 1) {
+    for (let x = 0; x < fruits[y].length; x += 1) {
+      const fruit = fruits[y][x];
+      if (fruit) pieces.push({ id: `${x},${y}`, fruit, x, y });
+    }
+  }
+  return pieces;
 }
 
 export default function GameApp() {
@@ -36,16 +60,116 @@ export default function GameApp() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearedKeys, setClearedKeys] = useState(() => new Set());
+  const [pieces, setPieces] = useState([]);
+  const [phase, setPhase] = useState('idle');
   const timerRef = useRef(null);
+  const runRef = useRef(0);
 
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useEffect(() => () => {
+    runRef.current += 1;
+    clearTimeout(timerRef.current);
+  }, []);
 
   const selectedKeys = useMemo(
     () => new Set(selection.map(cellKey)),
     [selection]
   );
 
+  function showBoard(nextSession) {
+    setSession(nextSession);
+    setPieces(piecesFromGrid(nextSession.fruits));
+    setPhase('idle');
+  }
+
+  async function settleAndMaybeShuffle(baseSession, gained) {
+    const runId = runRef.current;
+    let fruits = baseSession.fruits;
+    const gravity = planGravity(baseSession.mask, fruits);
+    setPhase('fall');
+    setPieces(gravity.moves.map((move, index) => ({
+      id: `fall-${index}`,
+      fruit: move.fruit,
+      x: move.to.x,
+      y: move.to.y,
+      fromY: move.from.y,
+    })));
+    await wait(timerRef, FALL_MS);
+    if (runRef.current !== runId) return;
+
+    const refill = planRefill(baseSession.mask, gravity.fruits);
+    fruits = refill.fruits;
+    setPhase('drop');
+    setPieces([
+      ...piecesFromGrid(gravity.fruits),
+      ...refill.spawns.map((spawn, index) => ({
+        id: `drop-${index}`,
+        fruit: spawn.fruit,
+        x: spawn.x,
+        y: spawn.y,
+        fromY: -1.4,
+      })),
+    ]);
+    await wait(timerRef, DROP_MS);
+    if (runRef.current !== runId) return;
+
+    fruits = await shuffleUntilClearable(baseSession.mask, fruits, runId);
+    if (runRef.current !== runId) return;
+
+    const score = baseSession.score + gained;
+    const won = score >= baseSession.target;
+    const nextSession = { ...baseSession, fruits, score, won };
+    showBoard(nextSession);
+    setSelection([]);
+    setTriangle(null);
+    setClearedKeys(new Set());
+    setBusy(false);
+    if (!won) {
+      setFeedback(gained > 0 ? `消除完成，+${gained} 分` : '请点选三颗水果');
+      setFeedbackKind(gained > 0 ? 'success' : 'info');
+    }
+  }
+
+  async function openSession(nextSession, message) {
+    const runId = runRef.current + 1;
+    runRef.current = runId;
+    setSelection([]);
+    setTriangle(null);
+    setBusy(true);
+    setClearedKeys(new Set());
+    setSettingsOpen(false);
+    setScreen('play');
+    showBoard(nextSession);
+    setFeedback(message);
+    setFeedbackKind('info');
+    if (!hasScoringMove(nextSession.mask, nextSession.fruits)) {
+      const fruits = await shuffleUntilClearable(nextSession.mask, nextSession.fruits, runId);
+      if (runRef.current !== runId) return;
+      showBoard({ ...nextSession, fruits });
+      setFeedback(message);
+      setFeedbackKind('info');
+    }
+    setBusy(false);
+  }
+
+  async function shuffleUntilClearable(mask, fruits, runId) {
+    let next = fruits;
+    let guard = 0;
+    while (!hasScoringMove(mask, next) && guard < 24) {
+      next = shuffleFruits(mask, next);
+      guard += 1;
+      setFeedback('当前没有可消除的三角形，正在重新摆放水果');
+      setFeedbackKind('info');
+      setPhase('shuffle');
+      setPieces(piecesFromGrid(next));
+      setSession((current) => (current ? { ...current, fruits: next } : current));
+      await wait(timerRef, SHUFFLE_MS);
+      if (runRef.current !== runId) return next;
+    }
+    return next;
+  }
+
   function goMenu() {
+    runRef.current += 1;
     clearTimeout(timerRef.current);
     setBusy(false);
     setTriangle(null);
@@ -53,30 +177,17 @@ export default function GameApp() {
     setSettingsOpen(false);
     setClearedKeys(new Set());
     setFeedback('');
+    setPhase('idle');
     setSaveAvailable(hasSave());
     setScreen('menu');
   }
 
   function startClassic(levelId) {
-    setSession(createClassicSession(levelId));
-    setSelection([]);
-    setTriangle(null);
-    setBusy(false);
-    setClearedKeys(new Set());
-    setFeedback('点选三颗水果，组成等腰直角三角形');
-    setFeedbackKind('info');
-    setScreen('play');
+    openSession(createClassicSession(levelId), '点选三颗水果，组成等腰直角三角形');
   }
 
   function startEndless() {
-    setSession(createEndlessSession(1, 0));
-    setSelection([]);
-    setTriangle(null);
-    setBusy(false);
-    setClearedKeys(new Set());
-    setFeedback('点选三颗水果，组成等腰直角三角形');
-    setFeedbackKind('info');
-    setScreen('play');
+    openSession(createEndlessSession(1, 0), '点选三颗水果，组成等腰直角三角形');
   }
 
   function continueGame() {
@@ -85,14 +196,7 @@ export default function GameApp() {
       setSaveAvailable(false);
       return;
     }
-    setSession(sessionFromSave(save));
-    setSelection([]);
-    setTriangle(null);
-    setBusy(false);
-    setClearedKeys(new Set());
-    setFeedback('已恢复上次进度');
-    setFeedbackKind('info');
-    setScreen('play');
+    openSession(sessionFromSave(save), '已恢复上次进度');
   }
 
   function handleExitGame() {
@@ -122,25 +226,28 @@ export default function GameApp() {
     resolveSelection(next);
   }
 
-  function resolveSelection(nextSelection) {
+  async function resolveSelection(nextSelection) {
     const result = evaluateSelection(session.mask, session.fruits, nextSelection);
     if (!result.ok) {
       setFeedback(result.reason);
       setFeedbackKind('error');
       setTriangle(null);
       setBusy(true);
-      timerRef.current = setTimeout(() => {
-        setSelection([]);
-        setBusy(false);
-        setFeedback('请重新选择三颗水果');
-        setFeedbackKind('info');
-      }, 900);
+      const runId = runRef.current;
+      await wait(timerRef, 900);
+      if (runRef.current !== runId) return;
+      setSelection([]);
+      setBusy(false);
+      setFeedback('请重新选择三颗水果');
+      setFeedbackKind('info');
       return;
     }
 
+    const runId = runRef.current;
     setBusy(true);
     setTriangle(nextSelection);
     setClearedKeys(new Set(result.eliminated.map(cellKey)));
+    setPhase('slice');
     const gained = result.score;
     if (gained === 0) {
       setFeedback('三角形成立，但没有可消除的水果');
@@ -150,20 +257,15 @@ export default function GameApp() {
       setFeedbackKind('success');
     }
 
-    timerRef.current = setTimeout(() => {
-      setSession((current) => {
-        if (!current) return current;
-        const cleared = clearCells(current.fruits, result.eliminated);
-        const settled = settleBoard(current.mask, cleared);
-        const score = current.score + gained;
-        const won = score >= current.target;
-        return { ...current, fruits: settled, score, won };
-      });
-      setSelection([]);
-      setTriangle(null);
-      setClearedKeys(new Set());
-      setBusy(false);
-    }, SHOW_MS);
+    await wait(timerRef, SLICE_MS);
+    if (runRef.current !== runId) return;
+
+    const cleared = clearCells(session.fruits, result.eliminated);
+    setClearedKeys(new Set());
+    setTriangle(null);
+    setPieces(piecesFromGrid(cleared));
+    setSession((current) => (current ? { ...current, fruits: cleared } : current));
+    await settleAndMaybeShuffle({ ...session, fruits: cleared }, gained);
   }
 
   function handleSaveAndExit() {
@@ -182,13 +284,7 @@ export default function GameApp() {
       startClassic(session.levelId + 1);
       return;
     }
-    setSession(nextEndlessStage(session));
-    setSelection([]);
-    setTriangle(null);
-    setBusy(false);
-    setClearedKeys(new Set());
-    setFeedback('新的棋盘已就绪');
-    setFeedbackKind('info');
+    openSession(nextEndlessStage(session), '新的棋盘已就绪');
   }
 
   return (
@@ -218,6 +314,8 @@ export default function GameApp() {
         {screen === 'play' && session && (
           <PlayScreen
             session={session}
+            pieces={pieces}
+            phase={phase}
             selection={selection}
             selectedKeys={selectedKeys}
             clearedKeys={clearedKeys}
@@ -252,7 +350,11 @@ function MenuScreen({ saveAvailable, onContinue, onStart, onExit }) {
   return (
     <section className="panel menu-panel">
       <div className="hero-fruits" aria-hidden="true">
-        🍎 🍊 🍋 🍇 🍑 🥝
+        <FruitIcon type="apple" />
+        <FruitIcon type="banana" />
+        <FruitIcon type="kiwi" />
+        <FruitIcon type="blueberry" />
+        <FruitIcon type="grape" />
       </div>
       <h1>水果三角乐</h1>
       <p className="subtitle">点选三颗水果，连成等腰直角三角形，消除格子坐标在三角形内或边上的果实</p>
@@ -297,7 +399,7 @@ function ClassicScreen({ onPick, onBack }) {
   return (
     <section className="panel">
       <h1>经典模式</h1>
-      <p className="subtitle">选择关卡，棋盘形状各不相同</p>
+      <p className="subtitle">选择关卡，棋盘都是 10×10，形状各不相同</p>
       <div className="level-grid">
         {CLASSIC_LEVELS.map((level) => (
           <button
@@ -321,6 +423,8 @@ function ClassicScreen({ onPick, onBack }) {
 
 function PlayScreen({
   session,
+  pieces,
+  phase,
   selection,
   selectedKeys,
   clearedKeys,
@@ -339,7 +443,7 @@ function PlayScreen({
   const rows = session.mask.length;
   const cols = session.mask[0].length;
   const reached = session.score >= session.target;
-  const won = session.won || reached;
+  const won = (session.won || reached) && phase === 'idle' && !busy;
 
   return (
     <section className="play-panel">
@@ -347,7 +451,7 @@ function PlayScreen({
         <div className="play-meta">
           <strong>{sessionBoardLabel(session)}</strong>
           <span>
-            目标 {session.target} 分 · {won ? '已达成' : '未达成'}
+            目标 {session.target} 分 · {session.score >= session.target ? '已达成' : '未达成'}
           </span>
         </div>
         <div className="play-top-right">
@@ -363,35 +467,59 @@ function PlayScreen({
       <p className={`feedback ${feedbackKind}`}>{feedback}</p>
 
       <div
-        className="board-wrap"
+        className={`board-wrap phase-${phase}`}
         style={{ '--cols': cols, '--rows': rows }}
       >
         <div className="board" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
           {session.mask.map((row, y) =>
             row.map((isCell, x) => {
-              if (!isCell) {
-                return <div key={`${x}-${y}`} className="cell hole" />;
-              }
-              const fruit = session.fruits[y][x];
               const key = cellKey({ x, y });
               const selected = selectedKeys.has(key);
-              const clearing = clearedKeys.has(key);
+              if (!isCell) {
+                return <div key={key} className="cell hole" data-x={x} data-y={y} />;
+              }
               return (
                 <button
-                  key={`${x}-${y}`}
+                  key={key}
                   type="button"
-                  className={`cell fruit${selected ? ' selected' : ''}${clearing ? ' clearing' : ''}`}
+                  className={`cell fruit${selected ? ' selected' : ''}`}
                   data-x={x}
                   data-y={y}
                   disabled={busy || won}
                   onClick={() => onToggle(x, y)}
-                  aria-label={`${FRUIT_EMOJI[fruit] || '空'} ${x},${y}`}
-                >
-                  {fruit ? FRUIT_EMOJI[fruit] : ''}
-                </button>
+                  aria-label={`${FRUIT_LABEL[session.fruits[y][x]] || '空'} ${x},${y}`}
+                />
               );
             })
           )}
+        </div>
+        <div className="fruit-layer">
+          {pieces.map((piece) => {
+            const key = cellKey(piece);
+            const slicing = phase === 'slice' && clearedKeys.has(key);
+            const falling = piece.fromY != null && piece.fromY !== piece.y;
+            return (
+              <div
+                key={piece.id}
+                className={`fruit-piece${slicing ? ' slicing' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}`}
+                style={{
+                  '--x': piece.x,
+                  '--y': piece.y,
+                  '--from-y': piece.fromY ?? piece.y,
+                }}
+              >
+                {slicing ? (
+                  <>
+                    <span className="slice-half left"><FruitIcon type={piece.fruit} /></span>
+                    <span className="slice-half right"><FruitIcon type={piece.fruit} /></span>
+                    <span className="slice-cut" />
+                  </>
+                ) : (
+                  <FruitIcon type={piece.fruit} />
+                )}
+              </div>
+            );
+          })}
         </div>
         {triangle && (
           <svg className="triangle-overlay" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none">

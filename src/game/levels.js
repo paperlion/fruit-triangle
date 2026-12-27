@@ -1,148 +1,182 @@
-import { boardSize, createPlayableBoard, maskFromRows } from './board.js';
+import { BOARD_SIZE, LEVEL_TARGET, createPlayableBoard, maskFromRows } from './board.js';
+
+function assertBoard(layout) {
+  if (layout.length !== BOARD_SIZE || layout.some((row) => row.length !== BOARD_SIZE)) {
+    throw new Error('Each map must be a 10x10 board');
+  }
+  return layout;
+}
 
 export const CLASSIC_LEVELS = [
   {
     id: 1,
     name: '果园入门',
-    target: 40,
-    layout: [
-      '######',
-      '######',
-      '######',
-      '######',
-      '######',
-      '######',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '.########.',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '.########.',
+    ]),
   },
   {
     id: 2,
     name: '长条果盘',
-    target: 80,
-    layout: [
-      '#######',
-      '#######',
-      '#######',
-      '#######',
-      '#######',
-      '#######',
-      '#######',
-      '#######',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '##########',
+      '##########',
+      '##......##',
+      '##......##',
+      '##########',
+      '##########',
+      '##......##',
+      '##......##',
+      '##########',
+      '##########',
+    ]),
   },
   {
     id: 3,
     name: 'L形果篮',
-    target: 70,
-    layout: [
-      '###.....',
-      '###.....',
-      '###.....',
-      '###.....',
-      '###.....',
-      '########',
-      '########',
-      '########',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '####......',
+      '####......',
+      '####......',
+      '####......',
+      '####......',
+      '####......',
+      '####......',
+      '##########',
+      '##########',
+      '##########',
+    ]),
   },
   {
     id: 4,
     name: '十字果阵',
-    target: 90,
-    layout: [
-      '..###..',
-      '..###..',
-      '#######',
-      '#######',
-      '#######',
-      '..###..',
-      '..###..',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '...####...',
+      '...####...',
+      '...####...',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '...####...',
+      '...####...',
+      '...####...',
+    ]),
   },
   {
     id: 5,
     name: '菱形果盘',
-    target: 80,
-    layout: [
-      '...#...',
-      '..###..',
-      '.#####.',
-      '#######',
-      '.#####.',
-      '..###..',
-      '...#...',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '....##....',
+      '...####...',
+      '..######..',
+      '.########.',
+      '##########',
+      '##########',
+      '.########.',
+      '..######..',
+      '...####...',
+      '....##....',
+    ]),
   },
   {
     id: 6,
     name: '镂空果框',
-    target: 100,
-    layout: [
-      '########',
-      '########',
-      '##....##',
-      '##....##',
-      '##....##',
-      '########',
-      '########',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '##########',
+      '##########',
+      '###....###',
+      '###....###',
+      '###....###',
+      '###....###',
+      '###....###',
+      '###....###',
+      '##########',
+      '##########',
+    ]),
   },
   {
     id: 7,
     name: 'T形果架',
-    target: 90,
-    layout: [
-      '########',
-      '########',
-      '..####..',
-      '..####..',
-      '..####..',
-      '..####..',
-      '..####..',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '##########',
+      '##########',
+      '##########',
+      '...####...',
+      '...####...',
+      '...####...',
+      '...####...',
+      '...####...',
+      '...####...',
+      '...####...',
+    ]),
   },
   {
     id: 8,
     name: '阶梯果田',
-    target: 110,
-    layout: [
-      '###.....',
-      '#####...',
-      '#######.',
-      '########',
-      '.#######',
-      '...#####',
-      '.....###',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '####......',
+      '######....',
+      '########..',
+      '##########',
+      '.#########',
+      '..########',
+      '...#######',
+      '....######',
+      '.....#####',
+      '......####',
+    ]),
   },
   {
     id: 9,
     name: 'H形果墙',
-    target: 110,
-    layout: [
-      '##....##',
-      '##....##',
-      '##....##',
-      '########',
-      '########',
-      '##....##',
-      '##....##',
-      '##....##',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '###....###',
+      '###....###',
+      '###....###',
+      '###....###',
+      '##########',
+      '##########',
+      '###....###',
+      '###....###',
+      '###....###',
+      '###....###',
+    ]),
   },
   {
     id: 10,
     name: '缺口果岛',
-    target: 130,
-    layout: [
-      '..####..',
-      '.######.',
-      '###..###',
-      '##....##',
-      '###..###',
-      '.######.',
-      '..####..',
-      '...##...',
-    ],
+    target: LEVEL_TARGET,
+    layout: assertBoard([
+      '..######..',
+      '.########.',
+      '####..####',
+      '###....###',
+      '###....###',
+      '####..####',
+      '.########.',
+      '..######..',
+      '...####...',
+      '....##....',
+    ]),
   },
 ];
 
@@ -154,32 +188,43 @@ const ENDLESS_LAYOUTS = [
   CLASSIC_LEVELS[5].layout,
   CLASSIC_LEVELS[6].layout,
   CLASSIC_LEVELS[8].layout,
-  [
-    '#######',
-    '#######',
-    '##...##',
-    '##...##',
-    '#######',
-    '#######',
-  ],
-  [
-    '#.....#',
-    '##...##',
-    '#######',
-    '#######',
-    '##...##',
-    '#.....#',
-  ],
-  [
-    '########',
-    '.######.',
-    '..####..',
-    '...##...',
-    '..####..',
-    '.######.',
-    '########',
-  ],
-];
+  assertBoard([
+    '##########',
+    '##########',
+    '###....###',
+    '###....###',
+    '##########',
+    '##########',
+    '###....###',
+    '###....###',
+    '##########',
+    '##########',
+  ]),
+  assertBoard([
+    '#........#',
+    '##......##',
+    '###....###',
+    '##########',
+    '##########',
+    '##########',
+    '###....###',
+    '##......##',
+    '#........#',
+    '##......##',
+  ]),
+  assertBoard([
+    '##########',
+    '.########.',
+    '..######..',
+    '...####...',
+    '....##....',
+    '....##....',
+    '...####...',
+    '..######..',
+    '.########.',
+    '##########',
+  ]),
+].map(assertBoard);
 
 export function getClassicLevel(levelId) {
   return CLASSIC_LEVELS.find((level) => level.id === levelId) ?? CLASSIC_LEVELS[0];
@@ -193,7 +238,7 @@ export function createClassicSession(levelId, rng = Math.random) {
     levelId: level.id,
     endlessStage: 1,
     score: 0,
-    target: level.target,
+    target: LEVEL_TARGET,
     mask,
     fruits: createPlayableBoard(mask, rng),
     won: false,
@@ -204,9 +249,8 @@ function pickLayout(rng) {
   return ENDLESS_LAYOUTS[Math.floor(rng() * ENDLESS_LAYOUTS.length)];
 }
 
-export function endlessTarget(stage, mask) {
-  const cells = mask.flat().filter(Boolean).length;
-  return 40 + stage * 15 + Math.floor(cells / 2);
+export function endlessTarget() {
+  return LEVEL_TARGET;
 }
 
 export function createEndlessSession(stage = 1, score = 0, rng = Math.random) {
@@ -215,8 +259,8 @@ export function createEndlessSession(stage = 1, score = 0, rng = Math.random) {
     mode: 'endless',
     levelId: 1,
     endlessStage: stage,
-    score,
-    target: score + endlessTarget(stage, mask),
+    score: 0,
+    target: LEVEL_TARGET,
     mask,
     fruits: createPlayableBoard(mask, rng),
     won: false,
@@ -224,7 +268,7 @@ export function createEndlessSession(stage = 1, score = 0, rng = Math.random) {
 }
 
 export function nextEndlessStage(session, rng = Math.random) {
-  return createEndlessSession(session.endlessStage + 1, session.score, rng);
+  return createEndlessSession(session.endlessStage + 1, 0, rng);
 }
 
 export function sessionBoardLabel(session) {
@@ -234,6 +278,7 @@ export function sessionBoardLabel(session) {
 }
 
 export function describeMask(mask) {
-  const { rows, cols } = boardSize(mask);
-  return `${rows}×${cols}`;
+  return `${mask.length}×${mask[0].length}`;
 }
+
+export { ENDLESS_LAYOUTS };
