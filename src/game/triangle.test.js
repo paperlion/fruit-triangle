@@ -49,7 +49,7 @@ test('cross products clear a point only when all three share a sign or are zero'
   assert.equal(isInsideOrOnBoundary({ x: 3, y: 3 }, a, b, c), false);
 });
 
-test('valid clear scores 10 per fruit whose grid point is inside or on the boundary', () => {
+test('valid clear counts every fruit whose grid point is inside or on the boundary', () => {
   const mask = maskFromRows(['####', '####', '####', '####']);
   const fruits = [
     ['apple', 'orange', 'lemon', 'grape'],
@@ -74,7 +74,7 @@ test('valid clear scores 10 per fruit whose grid point is inside or on the bound
   assert.equal(keys.has('3,3'), false, 'grid point outside the triangle stays');
   assert.equal(keys.has('3,1'), false, 'grid point outside the triangle stays');
   assert.equal(result.eliminated.length, 10);
-  assert.equal(result.score, 100);
+  assert.equal(result.score, 10 * 10 * 3);
 });
 
 test('a grid point outside the triangle is not cleared just because a diagonal passes nearby', () => {
@@ -96,7 +96,7 @@ test('a grid point outside the triangle is not cleared just because a diagonal p
 
   const result = evaluateSelection(mask, fruits, [a, b, c]);
   assert.equal(result.ok, true);
-  assert.equal(result.score, result.eliminated.length * 10);
+  assert.equal(result.score, result.eliminated.length * 10 * 4);
 });
 
 test('invalid selection is rejected', () => {

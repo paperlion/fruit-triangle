@@ -60,3 +60,19 @@ export function findRightAngleVertex(a, b, c) {
   if (isRightIsoscelesAt(c, a, b)) return c;
   return null;
 }
+
+/** Euclidean leg length from the right-angle vertex to one endpoint. */
+export function triangleSideLength(a, b, c) {
+  const right = findRightAngleVertex(a, b, c);
+  if (!right) return 0;
+  const end = samePoint(right, a) ? b : a;
+  return Math.hypot(end.x - right.x, end.y - right.y);
+}
+
+/** Diagonal when the legs are neither horizontal nor vertical. */
+export function isDiagonalTriangle(a, b, c) {
+  const right = findRightAngleVertex(a, b, c);
+  if (!right) return false;
+  const ends = [a, b, c].filter((point) => !samePoint(point, right));
+  return ends.every((point) => point.x !== right.x && point.y !== right.y);
+}

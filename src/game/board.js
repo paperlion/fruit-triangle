@@ -1,4 +1,9 @@
-import { isInsideOrOnBoundary, isIsoscelesRightTriangle } from './triangle.js';
+import {
+  isDiagonalTriangle,
+  isInsideOrOnBoundary,
+  isIsoscelesRightTriangle,
+  triangleSideLength,
+} from './triangle.js';
 
 export const FRUIT_TYPES = ['apple', 'banana', 'kiwi', 'blueberry', 'grape'];
 
@@ -10,8 +15,8 @@ export const FRUIT_LABEL = {
   grape: '紫葡萄',
 };
 
-export const LEVEL_TARGET = 1000;
 export const BOARD_SIZE = 10;
+export const FREEZE_STEP = 2000;
 
 export function cloneGrid(grid) {
   return grid.map((row) => row.slice());
@@ -55,16 +60,36 @@ export function cellKey(cell) {
  * Clear a board fruit when its grid point is inside the triangle or on
  * the boundary: the three edge cross products are all >= 0 or all <= 0.
  */
-export function fruitsClearedByTriangle(mask, fruits, a, b, c) {
-  const cleared = [];
-  for (const cell of listCells(mask)) {
-    if (!fruits[cell.y][cell.x]) continue;
-    if (isInsideOrOnBoundary(cell, a, b, c)) cleared.push(cell);
-  }
-  return cleared;
+export function emptyIce(mask) {
+  return mask.map((row) => row.map(() => 0));
 }
 
-export function evaluateSelection(mask, fruits, selection) {
+export function isFrozen(ice, cell) {
+  return Boolean(ice?.[cell.y]?.[cell.x]);
+}
+
+export function fruitsCoveredByTriangle(mask, fruits, a, b, c) {
+  const covered = [];
+  for (const cell of listCells(mask)) {
+    if (!fruits[cell.y][cell.x]) continue;
+    if (isInsideOrOnBoundary(cell, a, b, c)) covered.push(cell);
+  }
+  return covered;
+}
+
+export function fruitsClearedByTriangle(mask, fruits, a, b, c, ice = emptyIce(mask)) {
+  return fruitsCoveredByTriangle(mask, fruits, a, b, c).filter((cell) => !isFrozen(ice, cell));
+}
+
+/** clearedCount * 10 * int(sideLength) * (2 if the legs are diagonal, else 1). */
+export function clearScore(selection, clearedCount) {
+  const [a, b, c] = selection;
+  const side = Math.trunc(triangleSideLength(a, b, c));
+  const diagonal = isDiagonalTriangle(a, b, c) ? 2 : 1;
+  return clearedCount * 10 * side * diagonal;
+}
+
+export function evaluateSelection(mask, fruits, selection, ice = emptyIce(mask)) {
   if (selection.length !== 3) {
     return { ok: false, reason: '请点选三颗水果' };
   }
@@ -73,35 +98,76 @@ export function evaluateSelection(mask, fruits, selection) {
     if (!mask[cell.y]?.[cell.x] || !fruits[cell.y][cell.x]) {
       return { ok: false, reason: '只能选择棋盘上的水果' };
     }
+    if (isFrozen(ice, cell)) {
+      return { ok: false, reason: '冰冻的水果不能选择' };
+    }
   }
   if (!isIsoscelesRightTriangle(a, b, c)) {
     return { ok: false, reason: '三颗水果必须组成等腰直角三角形' };
   }
-  const eliminated = fruitsClearedByTriangle(mask, fruits, a, b, c);
-  return { ok: true, eliminated, score: eliminated.length * 10 };
+  const covered = fruitsCoveredByTriangle(mask, fruits, a, b, c);
+  const eliminated = covered.filter((cell) => !isFrozen(ice, cell));
+  const frozenHits = covered.filter((cell) => isFrozen(ice, cell));
+  return {
+    ok: true,
+    eliminated,
+    frozenHits,
+    score: clearScore(selection, eliminated.length),
+  };
+}
+
+/** First hit cracks the ice. Second hit removes the freeze. */
+export function applyIceHits(ice, hits) {
+  const next = cloneGrid(ice);
+  for (const cell of hits) {
+    const damage = next[cell.y][cell.x];
+    if (!damage) continue;
+    next[cell.y][cell.x] = damage >= 2 ? 0 : damage + 1;
+  }
+  return next;
+}
+
+export function crossedFreezeMarks(previousScore, nextScore) {
+  const marks = [];
+  const first = Math.floor(previousScore / FREEZE_STEP) + 1;
+  const last = Math.floor(nextScore / FREEZE_STEP);
+  for (let mark = first; mark <= last; mark += 1) marks.push(mark * FREEZE_STEP);
+  return marks;
+}
+
+function isOuterRing(x, y, size = BOARD_SIZE) {
+  return x === 0 || y === 0 || x === size - 1 || y === size - 1;
+}
+
+/** Freeze one unfrozen inner cell. Outer-ring cells are never chosen. */
+export function freezeRandomInnerCell(ice, rng = Math.random) {
+  const choices = [];
+  for (let y = 1; y < ice.length - 1; y += 1) {
+    for (let x = 1; x < ice[y].length - 1; x += 1) {
+      if (!ice[y][x] && !isOuterRing(x, y, ice.length)) choices.push({ x, y });
+    }
+  }
+  if (choices.length === 0) return cloneGrid(ice);
+  const pick = choices[Math.floor(rng() * choices.length)];
+  const next = cloneGrid(ice);
+  next[pick.y][pick.x] = 1;
+  return next;
+}
+
+export function applyScoreFreezes(ice, previousScore, nextScore, rng = Math.random) {
+  let next = ice;
+  for (let i = 0; i < crossedFreezeMarks(previousScore, nextScore).length; i += 1) {
+    next = freezeRandomInnerCell(next, rng);
+  }
+  return next;
 }
 
 /**
  * Compact fruits downward through each column's board cells.
  * Holes are not board cells, so fruit falls past them onto the next board cell.
  */
-export function applyGravity(mask, fruits) {
-  const next = cloneGrid(fruits);
-  const { rows, cols } = boardSize(mask);
-  for (let x = 0; x < cols; x += 1) {
-    const slots = [];
-    for (let y = rows - 1; y >= 0; y -= 1) {
-      if (mask[y][x]) slots.push(y);
-    }
-    const stack = [];
-    for (const y of slots) {
-      if (next[y][x]) stack.push(next[y][x]);
-    }
-    slots.forEach((y, index) => {
-      next[y][x] = stack[index] ?? null;
-    });
-  }
-  return next;
+export function applyGravity(mask, fruits, ice = emptyIce(mask)) {
+  return planGravity(mask, fruits, ice).fruits;
 }
 
 /** Refill only cells that belong to the board shape. */
@@ -114,34 +180,50 @@ export function refillBoard(mask, fruits, rng = Math.random) {
   );
 }
 
-export function settleBoard(mask, fruits, rng = Math.random) {
-  return refillBoard(mask, applyGravity(mask, fruits), rng);
+export function settleBoard(mask, fruits, rng = Math.random, ice = emptyIce(mask)) {
+  return refillBoard(mask, applyGravity(mask, fruits, ice), rng);
 }
 
 /** Where each remaining fruit lands after gravity, without refilling. */
-export function planGravity(mask, fruits) {
+export function planGravity(mask, fruits, ice = emptyIce(mask)) {
   const next = mask.map((row) => row.map(() => null));
   const moves = [];
   const { rows, cols } = boardSize(mask);
   for (let x = 0; x < cols; x += 1) {
-    const slots = [];
-    for (let y = rows - 1; y >= 0; y -= 1) {
-      if (mask[y][x]) slots.push(y);
-    }
-    const stack = [];
-    for (const y of slots) {
-      if (fruits[y][x]) stack.push({ fruit: fruits[y][x], fromY: y });
-    }
-    slots.forEach((y, index) => {
-      const item = stack[index];
-      if (!item) return;
-      next[y][x] = item.fruit;
-      moves.push({
-        fruit: item.fruit,
-        from: { x, y: item.fromY },
-        to: { x, y },
+    let y = rows - 1;
+    while (y >= 0) {
+      if (!mask[y][x]) {
+        y -= 1;
+        continue;
+      }
+      if (ice[y][x]) {
+        next[y][x] = fruits[y][x];
+        if (fruits[y][x]) {
+          moves.push({ fruit: fruits[y][x], from: { x, y }, to: { x, y } });
+        }
+        y -= 1;
+        continue;
+      }
+      let top = y;
+      while (top >= 0 && mask[top][x] && !ice[top][x]) top -= 1;
+      const slots = [];
+      for (let row = y; row > top; row -= 1) slots.push(row);
+      const stack = [];
+      for (const row of slots) {
+        if (fruits[row][x]) stack.push({ fruit: fruits[row][x], fromY: row });
+      }
+      slots.forEach((row, index) => {
+        const item = stack[index];
+        if (!item) return;
+        next[row][x] = item.fruit;
+        moves.push({
+          fruit: item.fruit,
+          from: { x, y: item.fromY },
+          to: { x, y: row },
+        });
       });
-    });
+      y = top;
+    }
   }
   return { fruits: next, moves };
 }
@@ -173,8 +255,9 @@ function shuffleInPlace(items, rng) {
  * Move the current fruits onto existing board cells.
  * Deleted cells stay empty. The set of existing cells does not change.
  */
-export function shuffleFruits(mask, fruits, rng = Math.random) {
-  const cells = listCells(mask);
+export function shuffleFruits(mask, fruits, rng = Math.random, ice = emptyIce(mask)) {
+  const next = fruits.map((row, y) => row.map((fruit, x) => (ice[y][x] ? fruit : null)));
+  const cells = listCells(mask).filter((cell) => !ice[cell.y][cell.x]);
   const bag = [];
   for (const cell of cells) {
     const fruit = fruits[cell.y][cell.x];
@@ -182,7 +265,6 @@ export function shuffleFruits(mask, fruits, rng = Math.random) {
   }
   shuffleInPlace(bag, rng);
   const slots = shuffleInPlace(cells.slice(), rng);
-  const next = mask.map((row) => row.map(() => null));
   bag.forEach((fruit, index) => {
     const cell = slots[index];
     next[cell.y][cell.x] = fruit;
@@ -191,11 +273,11 @@ export function shuffleFruits(mask, fruits, rng = Math.random) {
 }
 
 /** If the current fruits have no clearable triangle, shuffle until one exists. */
-export function ensureClearableBoard(mask, fruits, rng = Math.random, attempts = 24) {
+export function ensureClearableBoard(mask, fruits, rng = Math.random, attempts = 24, ice = emptyIce(mask)) {
   let next = fruits;
   let shuffles = 0;
-  while (!hasScoringMove(mask, next) && shuffles < attempts) {
-    next = shuffleFruits(mask, next, rng);
+  while (!hasScoringMove(mask, next, ice) && shuffles < attempts) {
+    next = shuffleFruits(mask, next, rng, ice);
     shuffles += 1;
   }
   return { fruits: next, shuffles };
@@ -207,8 +289,8 @@ export function clearCells(fruits, cells) {
   return next;
 }
 
-export function hasScoringMove(mask, fruits) {
-  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x]);
+export function hasScoringMove(mask, fruits, ice = emptyIce(mask)) {
+  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x] && !ice[cell.y][cell.x]);
   for (let i = 0; i < cells.length; i += 1) {
     for (let j = i + 1; j < cells.length; j += 1) {
       for (let k = j + 1; k < cells.length; k += 1) {
@@ -216,7 +298,7 @@ export function hasScoringMove(mask, fruits) {
         const b = cells[j];
         const c = cells[k];
         if (!isIsoscelesRightTriangle(a, b, c)) continue;
-        if (fruitsClearedByTriangle(mask, fruits, a, b, c).length > 0) return true;
+        if (fruitsClearedByTriangle(mask, fruits, a, b, c, ice).length > 0) return true;
       }
     }
   }
@@ -232,13 +314,13 @@ export function createPlayableBoard(mask, rng = Math.random, attempts = 40) {
   return ensureClearableBoard(mask, fruits, rng).fruits;
 }
 
-export function findScoringMove(mask, fruits) {
-  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x]);
+export function findScoringMove(mask, fruits, ice = emptyIce(mask)) {
+  const cells = listCells(mask).filter((cell) => fruits[cell.y][cell.x] && !ice[cell.y][cell.x]);
   for (let i = 0; i < cells.length; i += 1) {
     for (let j = i + 1; j < cells.length; j += 1) {
       for (let k = j + 1; k < cells.length; k += 1) {
         const trio = [cells[i], cells[j], cells[k]];
-        const result = evaluateSelection(mask, fruits, trio);
+        const result = evaluateSelection(mask, fruits, trio, ice);
         if (result.ok && result.eliminated.length > 0) return trio;
       }
     }

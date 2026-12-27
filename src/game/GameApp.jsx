@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FRUIT_LABEL,
+  applyIceHits,
+  applyScoreFreezes,
   cellKey,
   clearCells,
   evaluateSelection,
@@ -9,14 +11,8 @@ import {
   planRefill,
   shuffleFruits,
 } from './board.js';
-import FruitIcon from './FruitIcon.jsx';
-import {
-  CLASSIC_LEVELS,
-  createClassicSession,
-  createEndlessSession,
-  nextEndlessStage,
-  sessionBoardLabel,
-} from './levels.js';
+import FruitIcon, { IceIcon } from './FruitIcon.jsx';
+import { createEndlessSession, sessionBoardLabel } from './levels.js';
 import { hasSave, loadSave, sessionFromSave, writeSave } from './save.js';
 
 const SLICE_MS = 820;
@@ -29,6 +25,7 @@ function cloneSession(session) {
     ...session,
     mask: session.mask.map((row) => row.slice()),
     fruits: session.fruits.map((row) => row.slice()),
+    ice: session.ice.map((row) => row.slice()),
   };
 }
 
@@ -91,7 +88,7 @@ export default function GameApp() {
   async function settleAndMaybeShuffle(baseSession, gained) {
     const runId = runRef.current;
     let fruits = baseSession.fruits;
-    const gravity = planGravity(baseSession.mask, fruits);
+    const gravity = planGravity(baseSession.mask, fruits, baseSession.ice);
     setPhase('fall');
     setPieces(gravity.moves.map((move, index) => ({
       id: `fall-${index}`,
@@ -119,12 +116,13 @@ export default function GameApp() {
     await wait(timerRef, DROP_MS);
     if (runRef.current !== runId) return;
 
-    fruits = await shuffleUntilClearable(baseSession.mask, fruits, runId);
+    fruits = await shuffleUntilClearable(baseSession.mask, fruits, baseSession.ice, runId);
     if (runRef.current !== runId) return;
 
-    const score = baseSession.score + gained;
-    const won = score >= baseSession.target;
-    const nextSession = { ...baseSession, fruits, score, won };
+    const previousScore = baseSession.score;
+    const score = previousScore + gained;
+    const ice = applyScoreFreezes(baseSession.ice, previousScore, score);
+    const nextSession = { ...baseSession, fruits, score, ice };
     showBoard(nextSession);
     setSelection([]);
     setTriangle(null);
@@ -132,7 +130,7 @@ export default function GameApp() {
     setBusy(false);
   }
 
-  async function openSession(nextSession, message) {
+  async function openSession(nextSession) {
     const runId = runRef.current + 1;
     runRef.current = runId;
     setSelection([]);
@@ -140,21 +138,27 @@ export default function GameApp() {
     setBusy(true);
     setClearedKeys(new Set());
     setSettingsOpen(false);
+    setPopup(null);
     setScreen('play');
     showBoard(nextSession);
-    if (!hasScoringMove(nextSession.mask, nextSession.fruits)) {
-      const fruits = await shuffleUntilClearable(nextSession.mask, nextSession.fruits, runId);
+    if (!hasScoringMove(nextSession.mask, nextSession.fruits, nextSession.ice)) {
+      const fruits = await shuffleUntilClearable(
+        nextSession.mask,
+        nextSession.fruits,
+        nextSession.ice,
+        runId
+      );
       if (runRef.current !== runId) return;
       showBoard({ ...nextSession, fruits });
     }
     setBusy(false);
   }
 
-  async function shuffleUntilClearable(mask, fruits, runId) {
+  async function shuffleUntilClearable(mask, fruits, ice, runId) {
     let next = fruits;
     let guard = 0;
-    while (!hasScoringMove(mask, next) && guard < 24) {
-      next = shuffleFruits(mask, next);
+    while (!hasScoringMove(mask, next, ice) && guard < 24) {
+      next = shuffleFruits(mask, next, Math.random, ice);
       guard += 1;
       setPhase('shuffle');
       setPieces(piecesFromGrid(next));
@@ -179,12 +183,8 @@ export default function GameApp() {
     setScreen('menu');
   }
 
-  function startClassic(levelId) {
-    openSession(createClassicSession(levelId), '点选三颗水果，组成等腰直角三角形');
-  }
-
   function startEndless() {
-    openSession(createEndlessSession(1, 0), '点选三颗水果，组成等腰直角三角形');
+    openSession(createEndlessSession(0));
   }
 
   function continueGame() {
@@ -193,7 +193,7 @@ export default function GameApp() {
       setSaveAvailable(false);
       return;
     }
-    openSession(sessionFromSave(save), '已恢复上次进度');
+    openSession(sessionFromSave(save));
   }
 
   function handleExitGame() {
@@ -202,9 +202,8 @@ export default function GameApp() {
   }
 
   function toggleSelect(x, y) {
-    if (!session || busy || session.won) return;
-    if (!session.mask[y][x] || !session.fruits[y][x]) return;
-    const key = cellKey({ x, y });
+    if (!session || busy) return;
+    if (!session.mask[y][x] || !session.fruits[y][x] || session.ice[y][x]) return;
     const exists = selection.some((cell) => cell.x === x && cell.y === y);
     let next;
     if (exists) {
@@ -215,16 +214,14 @@ export default function GameApp() {
       next = [...selection, { x, y }];
     }
     setSelection(next);
-    if (next.length < 3) {
-      return;
-    }
+    if (next.length < 3) return;
     resolveSelection(next);
   }
 
   async function resolveSelection(nextSelection) {
-    const result = evaluateSelection(session.mask, session.fruits, nextSelection);
+    const result = evaluateSelection(session.mask, session.fruits, nextSelection, session.ice);
     if (!result.ok) {
-      showPopup(result.reason, 'fail');
+      showPopup('失败', 'fail');
       setTriangle(null);
       setBusy(true);
       const runId = runRef.current;
@@ -242,6 +239,8 @@ export default function GameApp() {
     setPhase('slice');
     const gained = result.score;
     if (gained > 0) showPopup(`+${gained}`, 'gain');
+    const ice = applyIceHits(session.ice, result.frozenHits);
+    setSession((current) => (current ? { ...current, ice } : current));
 
     await wait(timerRef, SLICE_MS);
     if (runRef.current !== runId) return;
@@ -250,27 +249,14 @@ export default function GameApp() {
     setClearedKeys(new Set());
     setTriangle(null);
     setPieces(piecesFromGrid(cleared));
-    setSession((current) => (current ? { ...current, fruits: cleared } : current));
-    await settleAndMaybeShuffle({ ...session, fruits: cleared }, gained);
+    setSession((current) => (current ? { ...current, fruits: cleared, ice } : current));
+    await settleAndMaybeShuffle({ ...session, fruits: cleared, ice }, gained);
   }
 
   function handleSaveAndExit() {
     if (session) writeSave(cloneSession(session));
     setSaveAvailable(true);
     goMenu();
-  }
-
-  function handleNext() {
-    if (!session) return;
-    if (session.mode === 'classic') {
-      if (session.levelId >= CLASSIC_LEVELS.length) {
-        goMenu();
-        return;
-      }
-      startClassic(session.levelId + 1);
-      return;
-    }
-    openSession(nextEndlessStage(session), '新的棋盘已就绪');
   }
 
   return (
@@ -280,21 +266,8 @@ export default function GameApp() {
           <MenuScreen
             saveAvailable={saveAvailable}
             onContinue={continueGame}
-            onStart={() => setScreen('mode')}
+            onStart={startEndless}
             onExit={handleExitGame}
-          />
-        )}
-        {screen === 'mode' && (
-          <ModeScreen
-            onClassic={() => setScreen('classic')}
-            onEndless={startEndless}
-            onBack={() => setScreen('menu')}
-          />
-        )}
-        {screen === 'classic' && (
-          <ClassicScreen
-            onPick={startClassic}
-            onBack={() => setScreen('mode')}
           />
         )}
         {screen === 'play' && session && (
@@ -313,8 +286,6 @@ export default function GameApp() {
             onOpenSettings={() => setSettingsOpen(true)}
             onCloseSettings={() => setSettingsOpen(false)}
             onSaveAndExit={handleSaveAndExit}
-            onNext={handleNext}
-            onMenu={goMenu}
           />
         )}
         {screen === 'exited' && (
@@ -360,52 +331,6 @@ function MenuScreen({ saveAvailable, onContinue, onStart, onExit }) {
   );
 }
 
-function ModeScreen({ onClassic, onEndless, onBack }) {
-  return (
-    <section className="panel">
-      <h1>开始游戏</h1>
-      <p className="subtitle">选择一种模式</p>
-      <div className="menu-actions">
-        <button type="button" className="btn primary" onClick={onClassic}>
-          经典模式
-        </button>
-        <button type="button" className="btn accent" onClick={onEndless}>
-          无尽模式
-        </button>
-        <button type="button" className="btn ghost" onClick={onBack}>
-          返回
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function ClassicScreen({ onPick, onBack }) {
-  return (
-    <section className="panel">
-      <h1>经典模式</h1>
-      <p className="subtitle">选择关卡，棋盘都是 10×10，形状各不相同</p>
-      <div className="level-grid">
-        {CLASSIC_LEVELS.map((level) => (
-          <button
-            key={level.id}
-            type="button"
-            className="level-card"
-            onClick={() => onPick(level.id)}
-          >
-            <strong>第{level.id}关</strong>
-            <span>{level.name}</span>
-            <em>目标 {level.target} 分</em>
-          </button>
-        ))}
-      </div>
-      <button type="button" className="btn ghost" onClick={onBack}>
-        返回
-      </button>
-    </section>
-  );
-}
-
 function PlayScreen({
   session,
   pieces,
@@ -421,22 +346,16 @@ function PlayScreen({
   onOpenSettings,
   onCloseSettings,
   onSaveAndExit,
-  onNext,
-  onMenu,
 }) {
   const rows = session.mask.length;
   const cols = session.mask[0].length;
-  const reached = session.score >= session.target;
-  const won = (session.won || reached) && phase === 'idle' && !busy;
 
   return (
     <section className="play-panel">
       <header className="play-top">
         <div className="play-meta">
           <strong>{sessionBoardLabel(session)}</strong>
-          <span>
-            目标 {session.target} 分 · {session.score >= session.target ? '已达成' : '未达成'}
-          </span>
+          <span>{session.mask.length}×{session.mask[0].length}</span>
         </div>
         <div className="play-top-right">
           <div className="score-chip" aria-live="polite">
@@ -457,6 +376,7 @@ function PlayScreen({
             row.map((isCell, x) => {
               const key = cellKey({ x, y });
               const selected = selectedKeys.has(key);
+              const frozen = session.ice[y][x] > 0;
               if (!isCell) {
                 return <div key={key} className="cell hole" data-x={x} data-y={y} />;
               }
@@ -464,12 +384,13 @@ function PlayScreen({
                 <button
                   key={key}
                   type="button"
-                  className={`cell fruit${selected ? ' selected' : ''}`}
+                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}`}
                   data-x={x}
                   data-y={y}
-                  disabled={busy || won}
+                  data-ice={session.ice[y][x]}
+                  disabled={busy || frozen}
                   onClick={() => onToggle(x, y)}
-                  aria-label={`${FRUIT_LABEL[session.fruits[y][x]] || '空'} ${x},${y}`}
+                  aria-label={`${FRUIT_LABEL[session.fruits[y][x]] || '空'} ${x},${y}${frozen ? ' 冰冻' : ''}`}
                 />
               );
             })
@@ -503,6 +424,22 @@ function PlayScreen({
             );
           })}
         </div>
+        <div className="ice-layer">
+          {session.ice.map((row, y) =>
+            row.map((damage, x) => (
+              damage ? (
+                <div
+                  key={`ice-${x},${y}`}
+                  className="ice-piece"
+                  data-ice={damage}
+                  style={{ '--x': x, '--y': y }}
+                >
+                  <IceIcon damage={damage} />
+                </div>
+              ) : null
+            ))
+          )}
+        </div>
         {triangle && (
           <svg className="triangle-overlay" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none">
             <polygon
@@ -518,30 +455,11 @@ function PlayScreen({
         )}
       </div>
 
-      {won && (
-        <div className="overlay-card">
-          <h2>{session.mode === 'endless' ? '本关目标达成' : '关卡胜利'}</h2>
-          <p>
-            当前得分 {session.score}，目标 {session.target} 分。
-          </p>
-          <div className="menu-actions">
-            <button type="button" className="btn primary" onClick={onNext}>
-              {session.mode === 'classic' && session.levelId >= CLASSIC_LEVELS.length
-                ? '返回菜单'
-                : '下一关'}
-            </button>
-            <button type="button" className="btn ghost" onClick={onMenu}>
-              返回菜单
-            </button>
-          </div>
-        </div>
-      )}
-
       {settingsOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card">
             <h2>设置</h2>
-            <p>保存当前模式、关卡、得分和棋盘后返回主菜单。</p>
+            <p>保存当前得分和棋盘后返回主菜单。</p>
             <div className="menu-actions">
               <button type="button" className="btn primary" onClick={onSaveAndExit}>
                 保存并退出

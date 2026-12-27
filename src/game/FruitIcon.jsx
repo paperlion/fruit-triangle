@@ -61,3 +61,23 @@ const ICONS = {
 export default function FruitIcon({ type }) {
   return <span className={`fruit-icon fruit-${type}`}>{ICONS[type] || null}</span>;
 }
+
+export function IceIcon({ damage }) {
+  const cracked = damage >= 2;
+  return (
+    <span className={`ice-icon${cracked ? ' cracked' : ''}`} aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <rect x="4" y="4" width="56" height="56" rx="10" fill={cracked ? 'rgba(186, 232, 255, 0.42)' : 'rgba(168, 226, 255, 0.55)'} stroke="#eefcff" strokeWidth="3" />
+        <path d="M14 18h16" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.9" />
+        <path d="M18 14v12" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.75" />
+        {cracked && (
+          <>
+            <path d="M18 16 L30 34 L24 50" stroke="#f7fdff" strokeWidth="2.4" fill="none" />
+            <path d="M40 12 L34 30 L48 46" stroke="#d7f4ff" strokeWidth="2.2" fill="none" />
+            <path d="M28 28 L46 24" stroke="#ffffff" strokeWidth="1.8" fill="none" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
