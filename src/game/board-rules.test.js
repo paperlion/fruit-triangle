@@ -115,37 +115,29 @@ test('score crossing a multiple of 2000 freezes one inner cell', () => {
   assert.equal(twice.flat().filter(Boolean).length, 2);
 });
 
-test('shuffle keeps a frozen fruit in place and can restore a clearable triangle', () => {
+test('shuffle leaves ice and its damage in place', () => {
   const mask = fullMask();
-  const fruits = mask.map((row) => row.map(() => null));
+  const kinds = ['apple', 'banana', 'kiwi', 'blueberry', 'grape'];
+  const fruits = mask.map((row, y) => row.map((_, x) => kinds[(x + y * 2) % kinds.length]));
   const ice = mask.map((row) => row.map(() => 0));
-  fruits[4][4] = 'grape';
-  ice[4][4] = 1;
-  fruits[0][0] = 'apple';
-  fruits[0][1] = 'apple';
-  fruits[1][0] = 'apple';
-  assert.equal(hasScoringMove(mask, fruits, ice), true);
+  ice[4][4] = 2;
+  const before = fruits[4][4];
 
-  fruits[1][0] = null;
-  fruits[8][8] = 'apple';
-  assert.equal(hasScoringMove(mask, fruits, ice), false);
-
-  const shuffled = shuffleFruits(mask, fruits, () => 0.4, ice);
-  assert.equal(shuffled[4][4], 'grape');
-  const kept = shuffled.flat().filter(Boolean).sort();
-  assert.deepEqual(kept, ['apple', 'apple', 'apple', 'grape']);
-
-  let seed = 17;
+  let seed = 9;
   const rng = () => {
     seed = (seed * 48271) % 2147483647;
     return seed / 2147483647;
   };
-  const ensured = ensureClearableBoard(mask, fruits, rng, 80, ice);
-  assert.equal(hasScoringMove(mask, ensured.fruits, ice), true);
-  assert.equal(ensured.fruits[4][4], 'grape');
+  const shuffled = shuffleFruits(mask, fruits, rng, ice);
+  assert.equal(ice[4][4], 2);
+  assert.equal(Boolean(shuffled[4][4]), true);
+  assert.equal(shuffled.flat().filter(Boolean).length, 100);
+  const kept = shuffled.flat().slice().sort();
+  assert.deepEqual(kept, fruits.flat().slice().sort());
+  assert.equal(typeof before, 'string');
 });
 
-test('a frozen fruit blocks falling fruit in its column', () => {
+test('fruit falls past a frozen cell into the empty cell below', () => {
   const mask = fullMask();
   const fruits = mask.map((row) => row.map(() => null));
   const ice = mask.map((row) => row.map(() => 0));
@@ -154,6 +146,46 @@ test('a frozen fruit blocks falling fruit in its column', () => {
   ice[6][0] = 1;
   const fallen = planGravity(mask, fruits, ice).fruits;
   assert.equal(fallen[6][0], 'banana');
-  assert.equal(fallen[5][0], 'apple');
+  assert.equal(fallen[9][0], 'apple');
   assert.equal(fallen[2][0], null);
+  assert.equal(ice[6][0], 1);
+});
+
+test('an empty cell below ice can fill from the upper left or upper right', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => null));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[1][1] = 'banana';
+  ice[1][1] = 1;
+  fruits[1][0] = 'apple';
+  fruits[2][0] = 'kiwi';
+  const fallen = planGravity(mask, fruits, ice).fruits;
+  assert.equal(fallen[1][1], 'banana');
+  assert.equal(fallen[9][1], 'apple');
+  assert.equal(fallen[1][0], null);
+  assert.equal(fallen[9][0], 'kiwi');
+  assert.equal(ice[1][1], 1);
+});
+
+test('a cover scores unfrozen fruit and leaves the frozen fruit', () => {
+  const mask = fullMask();
+  const fruits = mask.map((row) => row.map(() => 'banana'));
+  const ice = mask.map((row) => row.map(() => 0));
+  fruits[0][0] = 'apple';
+  fruits[0][2] = 'apple';
+  fruits[2][0] = 'apple';
+  ice[1][1] = 1;
+  const selection = [
+    { x: 0, y: 0 },
+    { x: 2, y: 0 },
+    { x: 0, y: 2 },
+  ];
+  const result = evaluateSelection(mask, fruits, selection, ice);
+  assert.equal(result.ok, true);
+  assert.equal(result.eliminated.some((cell) => cell.x === 1 && cell.y === 1), false);
+  assert.equal(result.eliminated.length, 5);
+  assert.equal(result.score, clearScore(selection, 5));
+  const cracked = applyIceHits(ice, result.frozenHits);
+  assert.equal(cracked[1][1], 2);
+  assert.equal(fruits[1][1], 'banana');
 });

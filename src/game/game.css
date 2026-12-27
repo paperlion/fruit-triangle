@@ -444,9 +444,11 @@ h1 {
 
 @keyframes fruit-fall {
   from {
+    left: calc(var(--from-x) * 100% / var(--cols));
     top: calc(var(--from-y) * 100% / var(--rows));
   }
   to {
+    left: calc(var(--x) * 100% / var(--cols));
     top: calc(var(--y) * 100% / var(--rows));
   }
 }

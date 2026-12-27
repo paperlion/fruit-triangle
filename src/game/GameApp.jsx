@@ -95,6 +95,7 @@ export default function GameApp() {
       fruit: move.fruit,
       x: move.to.x,
       y: move.to.y,
+      fromX: move.from.x,
       fromY: move.from.y,
     })));
     await wait(timerRef, FALL_MS);
@@ -400,7 +401,8 @@ function PlayScreen({
           {pieces.map((piece) => {
             const key = cellKey(piece);
             const slicing = phase === 'slice' && clearedKeys.has(key);
-            const falling = piece.fromY != null && piece.fromY !== piece.y;
+            const falling = (piece.fromY != null && piece.fromY !== piece.y)
+              || (piece.fromX != null && piece.fromX !== piece.x);
             return (
               <div
                 key={piece.id}
@@ -408,6 +410,7 @@ function PlayScreen({
                 style={{
                   '--x': piece.x,
                   '--y': piece.y,
+                  '--from-x': piece.fromX ?? piece.x,
                   '--from-y': piece.fromY ?? piece.y,
                 }}
               >
