@@ -420,8 +420,14 @@ h1 {
 }
 
 .triangle-fill.hint {
-  fill: rgba(58, 160, 255, 0.28);
+  fill: rgba(58, 160, 255, 0.12);
   stroke: #1d6fd1;
+}
+
+.hint-vertex {
+  fill: none;
+  stroke: #0b4ea2;
+  stroke-width: 0.08;
 }
 
 .item-bar {
@@ -447,11 +453,13 @@ h1 {
 
 .item-slot.filled {
   border-style: solid;
-  border-color: #e0b15a;
-  background: #fff6df;
+  border-color: #cbb89a;
+  background: #fffaf1;
 }
 
 .item-slot.armed {
+  border-color: #ff8a3d;
+  background: #ffe0b8;
   outline: 3px solid #ff8a3d;
 }
 

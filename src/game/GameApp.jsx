@@ -675,6 +675,15 @@ function PlayScreen({
               points={triangle.map((p) => `${p.x + 0.5},${p.y + 0.5}`).join(' ')}
               className={hint ? 'triangle-fill hint' : 'triangle-fill'}
             />
+            {hint && triangle.map((point) => (
+              <circle
+                key={`${point.x},${point.y}`}
+                className="hint-vertex"
+                cx={point.x + 0.5}
+                cy={point.y + 0.5}
+                r="0.42"
+              />
+            ))}
           </svg>
         )}
         {popup && (

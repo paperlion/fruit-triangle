@@ -94,4 +94,8 @@ test('the magnifier picks the largest accepted same-kind triangle', () => {
   }
   assert.equal(foundSide, bestSide);
   assert.equal(foundSide >= 4, true);
+  const vertexKinds = found.map((cell) => fruits[cell.y][cell.x]);
+  assert.equal(vertexKinds[0], vertexKinds[1]);
+  assert.equal(vertexKinds[1], vertexKinds[2]);
+  assert.equal(evaluateSelection(mask, fruits, found, ice).ok, true);
 });
