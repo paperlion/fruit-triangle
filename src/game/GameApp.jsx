@@ -1371,6 +1371,7 @@ function PlayScreen({
 
   return (
     <section className={`play-panel kitchen-play${testing ? ' testing' : ''}`}>
+      <div className="juicer-machine">
       <header className="juice-hud">
         <button type="button" className="btn small pause-btn" onClick={onOpenSettings}>暂停</button>
         <div className="hud-score" aria-live="polite">
@@ -1621,6 +1622,7 @@ function PlayScreen({
             <img className="cup-art" src={cupUrl} alt="" draggable="false" />
           </div>
         </div>
+      </div>
       </div>
 
       {dragPos && dragKind === 'bomb' && (
