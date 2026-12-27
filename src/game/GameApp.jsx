@@ -143,7 +143,7 @@ export default function GameApp() {
     setClearedKeys(new Set(result.eliminated.map(cellKey)));
     const gained = result.score;
     if (gained === 0) {
-      setFeedback('三角形成立，但内部没有可消除的水果');
+      setFeedback('三角形成立，但没有可消除的水果');
       setFeedbackKind('info');
     } else {
       setFeedback(`消除 ${result.eliminated.length} 颗，+${gained} 分`);
@@ -255,7 +255,7 @@ function MenuScreen({ saveAvailable, onContinue, onStart, onExit }) {
         🍎 🍊 🍋 🍇 🍑 🥝
       </div>
       <h1>水果三角乐</h1>
-      <p className="subtitle">点选三颗水果，连成等腰直角三角形，消除内部果实</p>
+      <p className="subtitle">点选三颗水果，连成等腰直角三角形，消除三角形内、边上和顶点的果实</p>
       <div className="menu-actions">
         {saveAvailable && (
           <button type="button" className="btn primary" onClick={onContinue}>
@@ -403,7 +403,7 @@ function PlayScreen({
         )}
       </div>
 
-      <p className="hint">已选 {selection.length} / 3 · 只消除三角形内部的水果，三个顶点会留下</p>
+      <p className="hint">已选 {selection.length} / 3 · 消除三角形内部、三条边上和三个顶点的水果</p>
 
       {won && (
         <div className="overlay-card">

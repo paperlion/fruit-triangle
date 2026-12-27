@@ -45,6 +45,53 @@ export function isStrictlyInside(point, a, b, c) {
   return !(hasNeg && hasPos);
 }
 
+/**
+ * True when the segment between cell centers a and b meets the closed
+ * unit square of `cell`. Touching a corner or clipping an edge counts.
+ */
+export function segmentCrossesCell(a, b, cell) {
+  const minX = cell.x - 0.5;
+  const maxX = cell.x + 0.5;
+  const minY = cell.y - 0.5;
+  const maxY = cell.y + 0.5;
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const slabs = [
+    [-dx, a.x - minX],
+    [dx, maxX - a.x],
+    [-dy, a.y - minY],
+    [dy, maxY - a.y],
+  ];
+  for (const [p, q] of slabs) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+  }
+  return t0 <= t1;
+}
+
+/** Vertices, edge cells the three sides cross, and cells strictly inside. */
+export function cellClearedByTriangle(cell, a, b, c) {
+  if (samePoint(cell, a) || samePoint(cell, b) || samePoint(cell, c)) return true;
+  if (isStrictlyInside(cell, a, b, c)) return true;
+  return (
+    segmentCrossesCell(a, b, cell) ||
+    segmentCrossesCell(b, c, cell) ||
+    segmentCrossesCell(c, a, cell)
+  );
+}
+
 export function findRightAngleVertex(a, b, c) {
   if (isRightIsoscelesAt(a, b, c)) return a;
   if (isRightIsoscelesAt(b, a, c)) return b;

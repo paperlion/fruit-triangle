@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isIsoscelesRightTriangle, isStrictlyInside } from './triangle.js';
+import {
+  isIsoscelesRightTriangle,
+  isStrictlyInside,
+  segmentCrossesCell,
+} from './triangle.js';
 import {
   applyGravity,
   evaluateSelection,
-  fruitsInsideTriangle,
+  fruitsClearedByTriangle,
   maskFromRows,
   refillBoard,
 } from './board.js';
@@ -27,7 +31,7 @@ test('rejects non-isosceles, non-right, and collinear triples', () => {
   assert.equal(isIsoscelesRightTriangle({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }), false);
 });
 
-test('only strictly interior cell centers are eliminated', () => {
+test('strictly interior cell centers stay inside and edge centers do not', () => {
   const a = { x: 0, y: 0 };
   const b = { x: 3, y: 0 };
   const c = { x: 0, y: 3 };
@@ -37,7 +41,7 @@ test('only strictly interior cell centers are eliminated', () => {
   assert.equal(isStrictlyInside(a, a, b, c), false);
 });
 
-test('valid clear scores 10 per interior fruit and keeps vertices', () => {
+test('valid clear scores 10 per fruit and removes interior, edges, and vertices', () => {
   const mask = maskFromRows(['####', '####', '####', '####']);
   const fruits = [
     ['apple', 'orange', 'lemon', 'grape'],
@@ -51,8 +55,43 @@ test('valid clear scores 10 per interior fruit and keeps vertices', () => {
     { x: 0, y: 3 },
   ]);
   assert.equal(result.ok, true);
-  assert.deepEqual(result.eliminated, [{ x: 1, y: 1 }]);
-  assert.equal(result.score, 10);
+  const keys = new Set(result.eliminated.map((cell) => `${cell.x},${cell.y}`));
+  assert.equal(keys.has('1,1'), true, 'interior fruit');
+  assert.equal(keys.has('1,0'), true, 'horizontal edge fruit');
+  assert.equal(keys.has('2,0'), true, 'horizontal edge fruit');
+  assert.equal(keys.has('0,1'), true, 'vertical edge fruit');
+  assert.equal(keys.has('0,2'), true, 'vertical edge fruit');
+  assert.equal(keys.has('2,1'), true, 'diagonal edge fruit whose center is on the line');
+  assert.equal(keys.has('0,0'), true, 'vertex');
+  assert.equal(keys.has('3,0'), true, 'vertex');
+  assert.equal(keys.has('0,3'), true, 'vertex');
+  assert.equal(keys.has('3,3'), false, 'fruit outside the triangle stays');
+  assert.equal(result.score, result.eliminated.length * 10);
+  assert.ok(result.eliminated.length > 1);
+});
+
+test('diagonal edge clears board cells the segment clips, not only centers on the line', () => {
+  const a = { x: 0, y: 0 };
+  const b = { x: 4, y: 0 };
+  const c = { x: 0, y: 4 };
+  assert.equal(isStrictlyInside({ x: 4, y: 1 }, a, b, c), false);
+  assert.equal(segmentCrossesCell(b, c, { x: 4, y: 1 }), true);
+  assert.equal(segmentCrossesCell(b, c, { x: 3, y: 2 }), true);
+  assert.equal(segmentCrossesCell(b, c, { x: 4, y: 4 }), false);
+
+  const mask = maskFromRows(['#####', '#####', '#####', '#####', '#####']);
+  const fruits = mask.map((row) => row.map((cell) => (cell ? 'apple' : null)));
+  const cleared = fruitsClearedByTriangle(mask, fruits, a, b, c);
+  const keys = new Set(cleared.map((cell) => `${cell.x},${cell.y}`));
+  assert.equal(keys.has('4,1'), true);
+  assert.equal(keys.has('3,2'), true);
+  assert.equal(keys.has('1,4'), true);
+  assert.equal(keys.has('4,4'), false);
+
+  const result = evaluateSelection(mask, fruits, [a, b, c]);
+  assert.equal(result.ok, true);
+  assert.equal(result.score, result.eliminated.length * 10);
+  assert.equal(result.eliminated.some((cell) => cell.x === 4 && cell.y === 1), true);
 });
 
 test('invalid selection is rejected', () => {
@@ -90,15 +129,16 @@ test('gravity and refill stay inside the board shape', () => {
   assert.equal(filled[0][2], 'apple');
 });
 
-test('hole cells are never treated as interior fruit', () => {
+test('hole cells are never cleared, even when an edge crosses them', () => {
   const mask = maskFromRows(['####', '#.##', '####', '####']);
   const fruits = mask.map((row) => row.map((cell) => (cell ? 'apple' : null)));
-  const inside = fruitsInsideTriangle(
+  const cleared = fruitsClearedByTriangle(
     mask,
     fruits,
     { x: 0, y: 0 },
     { x: 3, y: 0 },
     { x: 0, y: 3 }
   );
-  assert.equal(inside.some((cell) => cell.x === 1 && cell.y === 1), false);
+  assert.equal(cleared.some((cell) => cell.x === 1 && cell.y === 1), false);
+  assert.equal(cleared.some((cell) => cell.x === 0 && cell.y === 0), true);
 });

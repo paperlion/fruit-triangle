@@ -1,4 +1,4 @@
-import { isIsoscelesRightTriangle, isStrictlyInside } from './triangle.js';
+import { cellClearedByTriangle, isIsoscelesRightTriangle } from './triangle.js';
 
 export const FRUIT_TYPES = ['apple', 'orange', 'lemon', 'grape', 'peach', 'kiwi'];
 
@@ -50,16 +50,17 @@ export function cellKey(cell) {
 }
 
 /**
- * Interior fruits only: cell centers strictly inside the triangle.
- * Vertices and fruits whose centers lie on an edge stay.
+ * Fruits cleared by a valid triangle: interior, the three edges, and the
+ * three vertices. Diagonal edges include every board cell the segment
+ * crosses or clips, not only cells whose centers lie on the line.
  */
-export function fruitsInsideTriangle(mask, fruits, a, b, c) {
-  const inside = [];
+export function fruitsClearedByTriangle(mask, fruits, a, b, c) {
+  const cleared = [];
   for (const cell of listCells(mask)) {
     if (!fruits[cell.y][cell.x]) continue;
-    if (isStrictlyInside(cell, a, b, c)) inside.push(cell);
+    if (cellClearedByTriangle(cell, a, b, c)) cleared.push(cell);
   }
-  return inside;
+  return cleared;
 }
 
 export function evaluateSelection(mask, fruits, selection) {
@@ -75,7 +76,7 @@ export function evaluateSelection(mask, fruits, selection) {
   if (!isIsoscelesRightTriangle(a, b, c)) {
     return { ok: false, reason: '三颗水果必须组成等腰直角三角形' };
   }
-  const eliminated = fruitsInsideTriangle(mask, fruits, a, b, c);
+  const eliminated = fruitsClearedByTriangle(mask, fruits, a, b, c);
   return { ok: true, eliminated, score: eliminated.length * 10 };
 }
 
@@ -131,7 +132,7 @@ export function hasScoringMove(mask, fruits) {
         const b = cells[j];
         const c = cells[k];
         if (!isIsoscelesRightTriangle(a, b, c)) continue;
-        if (fruitsInsideTriangle(mask, fruits, a, b, c).length > 0) return true;
+        if (fruitsClearedByTriangle(mask, fruits, a, b, c).length > 0) return true;
       }
     }
   }
