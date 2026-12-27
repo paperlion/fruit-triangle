@@ -2,6 +2,7 @@ import { refundForClear } from './EndlessModeConfig.js';
 import { createEndlessSession, applyTriangleClear, applyBombUse, applyPistolUse, applyMedkit } from './endless.js';
 import { findAllValidTriangles, hasValidTriangle } from './triangleSearch.js';
 import { itemCount } from './items.js';
+import { claimAllJuiceRewards } from './juice.js';
 
 function seeded(seed) {
   let state = seed >>> 0;
@@ -35,10 +36,10 @@ function rescue(session, rng) {
     if (healed.ok) return healed.session;
   }
   if (itemCount(session.items, 'bomb') > 0 && session.moves >= 1) {
-    return applyBombUse(session, { x: 4, y: 4 }, rng).session;
+    return claimAllJuiceRewards(applyBombUse(session, { x: 4, y: 4 }, rng).session, rng).session;
   }
   if (itemCount(session.items, 'pistol') > 0 && session.moves >= 1) {
-    return applyPistolUse(session, { x: 0, y: 0 }, rng).session;
+    return claimAllJuiceRewards(applyPistolUse(session, { x: 0, y: 0 }, rng).session, rng).session;
   }
   if (itemCount(session.items, 'medkit') > 0) {
     const healed = applyMedkit(session, rng);
@@ -65,7 +66,7 @@ function play(strategy, seed, turnCap = 400) {
     }
     const result = applyTriangleClear(session, pick.vertices, rng);
     if (!result.ok) break;
-    session = result.session;
+    session = claimAllJuiceRewards(result.session, rng).session;
     turns += 1;
     if (session.moves >= 30) fullMoveTurns += 1;
     if (session.noMoves) noMoveEvents += 1;
@@ -77,6 +78,8 @@ function play(strategy, seed, turnCap = 400) {
     score: session.score,
     level: session.level,
     itemsGained: session.stats.itemsGained,
+    juiceRewards: session.stats.juiceRewards || 0,
+    fruitCleared: session.stats.fruitCleared || 0,
     itemsUsed: session.stats.itemsUsed,
     netMoves: session.stats.movesSpent - session.stats.movesRefunded,
     noMoveEvents,
@@ -109,6 +112,8 @@ const report = strategies.map((strategy) => {
     avgLevel: Number(avg(rows, 'level').toFixed(2)),
     avgNetMoves: Number(avg(rows, 'netMoves').toFixed(2)),
     avgNoMove: Number(avg(rows, 'noMoveEvents').toFixed(2)),
+    avgJuiceRewards: Number(avg(rows, 'juiceRewards').toFixed(2)),
+    avgFruitCleared: Number(avg(rows, 'fruitCleared').toFixed(1)),
     fullMoveShare: Number((rows.reduce((sum, row) => sum + row.fullMoveTurns, 0) / Math.max(1, rows.reduce((sum, row) => sum + row.turns, 0))).toFixed(3)),
     ended: rows.filter((row) => row.ended).length,
     reasons: rows.reduce((map, row) => {

@@ -33,6 +33,8 @@ function sampleSession(score, awardedTrophies = []) {
     items: { magnifier: 1, bomb: 0, pistol: 2, medkit: 0 },
     kinds: ['apple', 'banana', 'kiwi', 'blueberry'],
     awardedTrophies,
+    juice: 240,
+    pendingJuiceRewards: 1,
     gameOver: false,
   };
 }
@@ -66,15 +68,35 @@ test('reload and re-entry do not award the same game trophies twice', () => {
   assert.equal(loadRecords().bestScore, 100000);
 });
 
-test('juice fill grows with cleared fruit and replaces a full cup', () => {
+test('juice fill grows with cleared fruit and carries overflow to the next cup', () => {
   assert.equal(juiceFromClear(0), 0);
-  assert.ok(juiceFromClear(8) > juiceFromClear(3));
+  assert.equal(juiceFromClear(8), 8);
   assert.ok(juiceFromClear(20) > juiceFromClear(8));
-  assert.ok(juiceFromClear(8) < 100);
   const poured = pourJuice(40, juiceFromClear(3));
   assert.equal(poured.replaced, false);
-  const full = pourJuice(90, 40);
+  assert.equal(poured.fill, 43);
+  const full = pourJuice(990, 40);
   assert.equal(full.replaced, true);
+  assert.equal(full.cups, 1);
   assert.equal(full.fill, 30);
   assert.equal(formatGrouped(1000000), '1,000,000');
+});
+
+test('continue keeps juice and does not re-grant a claimed cup reward', () => {
+  globalThis.localStorage = memoryStorage();
+  const session = sampleSession(1200);
+  writeSave(session);
+  const restored = sessionFromSave(JSON.parse(localStorage.getItem('fruit-triangle-save-v5')));
+  assert.equal(restored.juice, 240);
+  assert.equal(restored.pendingJuiceRewards, 1);
+  const claimed = {
+    ...restored,
+    items: { ...restored.items, bomb: restored.items.bomb + 1 },
+    pendingJuiceRewards: 0,
+  };
+  writeSave(claimed);
+  const again = sessionFromSave(JSON.parse(localStorage.getItem('fruit-triangle-save-v5')));
+  assert.equal(again.juice, 240);
+  assert.equal(again.pendingJuiceRewards, 0);
+  assert.equal(again.items.bomb, claimed.items.bomb);
 });

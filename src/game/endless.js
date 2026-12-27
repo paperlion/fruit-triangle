@@ -29,6 +29,7 @@ import {
   spendItem,
 } from './items.js';
 import { getTriangleCache, hasValidTriangle } from './triangleSearch.js';
+import { addClearedJuice, normalizeJuice, normalizePendingRewards } from './juice.js';
 
 export function emptyStats() {
   return {
@@ -41,6 +42,7 @@ export function emptyStats() {
     itemsUsed: { magnifier: 0, bomb: 0, pistol: 0, medkit: 0 },
     itemsGained: { magnifier: 0, bomb: 0, pistol: 0, medkit: 0 },
     drops: 0,
+    juiceRewards: 0,
     pity: 0,
     movesSpent: 0,
     movesRefunded: 0,
@@ -66,6 +68,8 @@ export function createEndlessSession(rng = Math.random) {
     protectedIce: [],
     stats: emptyStats(),
     awardedTrophies: [],
+    juice: 0,
+    pendingJuiceRewards: 0,
     gameOver: false,
     endReason: null,
     noMoves: false,
@@ -83,6 +87,8 @@ export function cloneSession(session) {
     kinds: session.kinds ? session.kinds.slice() : kindsForLevel(session.level || 1),
     protectedIce: (session.protectedIce || []).map((cell) => ({ ...cell })),
     awardedTrophies: Array.isArray(session.awardedTrophies) ? session.awardedTrophies.slice() : [],
+    juice: normalizeJuice(session.juice),
+    pendingJuiceRewards: normalizePendingRewards(session.pendingJuiceRewards),
     stats: {
       ...emptyStats(),
       ...(session.stats || {}),
@@ -242,6 +248,7 @@ export function applyTriangleClear(session, selection, rng = Math.random) {
       ? { ...next.stats.itemsGained, [drop.dropped]: next.stats.itemsGained[drop.dropped] + 1 }
       : next.stats.itemsGained,
   };
+  next = addClearedJuice(next, result.eliminated.length);
   const settled = settleBoardState(next, rng);
   next = settled.session;
   const difficulty = applyDifficulty(next, rng);
@@ -273,6 +280,7 @@ function finishItemClear(session, type, cleared, rng) {
     protectedIce: [],
     stats: session.stats ? recordItemClear(session, type, cleared.eliminated.length, cleared.score) : session.stats,
   };
+  next = addClearedJuice(next, cleared.eliminated.length);
   const settled = settleBoardState(next, rng);
   next = settled.session;
   next = resolveNoMoves(next, rng).session;

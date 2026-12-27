@@ -61,14 +61,26 @@ import {
 } from './save.js';
 import { refundForClear } from './EndlessModeConfig.js';
 import { CHILD_ART, juicerUrl, spoutUrl, cupUrl, juicePourUrl, cabinetUrl, kitchenBg, TROPHY_ART } from './kitchenAssets.js';
-import { formatGrouped, juiceFromClear, pourJuice } from './juice.js';
+import {
+  addClearedJuice,
+  claimJuiceReward,
+  formatGrouped,
+  juiceCapacity,
+  juiceFillRatio,
+  normalizeJuice,
+  normalizePendingRewards,
+} from './juice.js';
 import { TROPHY_TIERS } from './trophies.js';
 
 const SLICE_MS = 640;
 const GATHER_MS = 240;
 const BLEND_MS = 280;
-const POUR_MS = 320;
-const CUP_SWAP_MS = 280;
+const POUR_MS = 420;
+const DRINK_NOTICE_MS = 320;
+const DRINK_PICKUP_MS = 420;
+const DRINK_SIP_MS = 700;
+const DRINK_SATISFIED_MS = 700;
+const DRINK_RETURN_MS = 360;
 const FALL_MS = 420;
 const DROP_MS = 420;
 const SHUFFLE_MS = 560;
@@ -114,11 +126,22 @@ function fruitCounts(fruits) {
   return counts;
 }
 
-function dropIconFor(item) {
+  function dropIconFor(item) {
   if (item === 'bomb') return bombUrl;
   if (item === 'pistol') return pistolUrl;
   if (item === 'medkit') return medkitUrl;
   return magnifierUrl;
+}
+
+function itemFlyPath(item) {
+  const slot = document.querySelector(`[data-item="${item}"]`)?.getBoundingClientRect();
+  const cup = document.querySelector('.cup-wrap')?.getBoundingClientRect();
+  return {
+    fromX: cup ? cup.left + cup.width / 2 : window.innerWidth / 2,
+    fromY: cup ? cup.top + cup.height * 0.28 : window.innerHeight * 0.72,
+    toX: slot ? slot.left + slot.width / 2 : window.innerWidth / 2,
+    toY: slot ? slot.top + slot.height / 2 : window.innerHeight * 0.62,
+  };
 }
 
 export default function GameApp() {
@@ -160,9 +183,15 @@ export default function GameApp() {
   const [mascotBlink, setMascotBlink] = useState(false);
   const [trophyCheer, setTrophyCheer] = useState(null);
   const [homeSettingsOpen, setHomeSettingsOpen] = useState(false);
+  const [newGameConfirm, setNewGameConfirm] = useState(0);
+  const [drinkPhase, setDrinkPhase] = useState('idle');
   const juiceFillRef = useRef(0);
   const moodTimer = useRef(null);
   const timerRef = useRef(null);
+  const drinkTimer = useRef(null);
+  const drinkRun = useRef(0);
+  const drinkBusy = useRef(false);
+  const juiceAnimRef = useRef({ filledCup: false });
   const overlaySeq = useRef(0);
   const runRef = useRef(0);
   const sessionRef = useRef(null);
@@ -185,6 +214,7 @@ export default function GameApp() {
     clearTimeout(popupTimer.current);
     clearTimeout(hintTimer.current);
     clearTimeout(moodTimer.current);
+    clearTimeout(drinkTimer.current);
   }, []);
 
   useEffect(() => {
@@ -377,6 +407,86 @@ export default function GameApp() {
     return marked;
   }
 
+  function waitDrink(ms) {
+    return new Promise((resolve) => {
+      drinkTimer.current = setTimeout(resolve, ms);
+    });
+  }
+
+  function syncJuice(nextSession) {
+    const juice = normalizeJuice(nextSession?.juice);
+    juiceFillRef.current = juice;
+    setJuiceFill(juice);
+    return nextSession;
+  }
+
+  async function runDrinkCycle(runId) {
+    if (drinkBusy.current) return;
+    drinkBusy.current = true;
+    const drinkId = drinkRun.current + 1;
+    drinkRun.current = drinkId;
+    try {
+      while (drinkRun.current === drinkId && runRef.current === runId) {
+        const current = sessionRef.current;
+        if (!current || current.mode === 'test' || normalizePendingRewards(current.pendingJuiceRewards) <= 0) break;
+        setDrinkPhase('notice');
+        setCupReplacing(false);
+        reactMascot('happy', 1600);
+        setJuiceFill(juiceCapacity());
+        juiceFillRef.current = juiceCapacity();
+        await waitDrink(DRINK_NOTICE_MS);
+        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        setDrinkPhase('pickup');
+        await waitDrink(DRINK_PICKUP_MS);
+        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        setDrinkPhase('drink');
+        setJuiceFill(0);
+        juiceFillRef.current = 0;
+        await waitDrink(DRINK_SIP_MS);
+        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        setDrinkPhase('satisfied');
+        const claimed = claimJuiceReward(sessionRef.current, Math.random);
+        if (claimed.claimed) {
+          sessionRef.current = claimed.session;
+          setSession(claimed.session);
+          setDropFly({ id: nextOverlayId(), item: claimed.item, ...itemFlyPath(claimed.item) });
+          reactMascot('excited', 900);
+        }
+        await waitDrink(DRINK_SATISFIED_MS);
+        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        setDropFly(null);
+        setDrinkPhase('return');
+        syncJuice(sessionRef.current);
+        await waitDrink(DRINK_RETURN_MS);
+      }
+    } finally {
+      if (drinkRun.current === drinkId) {
+        drinkBusy.current = false;
+        setDrinkPhase('idle');
+        setCupReplacing(false);
+        syncJuice(sessionRef.current);
+        if (
+          runRef.current === runId
+          && sessionRef.current?.mode !== 'test'
+          && normalizePendingRewards(sessionRef.current?.pendingJuiceRewards) > 0
+        ) {
+          runDrinkCycle(runId);
+        }
+      }
+    }
+  }
+
+  function rememberClearedJuice(session, clearedCount) {
+    const beforePending = normalizePendingRewards(session?.pendingJuiceRewards);
+    const juiced = addClearedJuice(session, clearedCount);
+    juiceAnimRef.current = {
+      filledCup: normalizePendingRewards(juiced.pendingJuiceRewards) > beforePending,
+    };
+    sessionRef.current = juiced;
+    setSession(juiced);
+    return juiced;
+  }
+
   async function playJuice(clearedCount, runId) {
     if (clearedCount <= 0) return;
     setPhase('gather');
@@ -387,23 +497,22 @@ export default function GameApp() {
     setJuicePhase('blend');
     await wait(timerRef, BLEND_MS);
     if (runRef.current !== runId) return;
-    const poured = pourJuice(juiceFillRef.current, juiceFromClear(clearedCount));
+    const juiced = sessionRef.current;
+    const filledCup = Boolean(juiceAnimRef.current?.filledCup);
+    juiceAnimRef.current = { filledCup: false };
     setPhase('pour');
     setJuicePhase('pour');
-    juiceFillRef.current = poured.replaced ? 100 : poured.fill;
+    juiceFillRef.current = filledCup ? juiceCapacity() : juiced.juice;
     setJuiceFill(juiceFillRef.current);
     await wait(timerRef, POUR_MS);
     if (runRef.current !== runId) return;
-    if (poured.replaced) {
-      setCupReplacing(true);
-      reactMascot('happy', 1200);
-      await wait(timerRef, CUP_SWAP_MS);
-      if (runRef.current !== runId) return;
-      juiceFillRef.current = poured.fill;
-      setJuiceFill(poured.fill);
-      setCupReplacing(false);
-    }
+    if (!filledCup) syncJuice(juiced);
     setJuicePhase('idle');
+    if (juiced.mode !== 'test' && normalizePendingRewards(juiced.pendingJuiceRewards) > 0) {
+      runDrinkCycle(runId);
+    } else if (filledCup) {
+      syncJuice(juiced);
+    }
   }
 
   function finishIfOver(nextSession) {
@@ -533,10 +642,15 @@ export default function GameApp() {
     setMoveFloat(null);
     setHealFx(false);
     setTestEditing(nextSession.mode === 'test');
-    setJuiceFill(0);
-    juiceFillRef.current = 0;
+    const startJuice = normalizeJuice(nextSession.juice);
+    setJuiceFill(startJuice);
+    juiceFillRef.current = startJuice;
     setJuicePhase('idle');
     setCupReplacing(false);
+    setDrinkPhase('idle');
+    drinkBusy.current = false;
+    drinkRun.current += 1;
+    clearTimeout(drinkTimer.current);
     setTrophyCheer(null);
     setMascotMood('idle');
     setHomeSettingsOpen(false);
@@ -553,10 +667,16 @@ export default function GameApp() {
       if (resolved.session.noMoves) setBanner({ id: nextOverlayId(), text: 'No Available Moves' });
     }
     unlockBoard();
+    if (ready.mode !== 'test' && normalizePendingRewards(ready.pendingJuiceRewards) > 0) {
+      runDrinkCycle(runId);
+    }
   }
 
   function goMenu() {
     runRef.current += 1;
+    drinkRun.current += 1;
+    drinkBusy.current = false;
+    clearTimeout(drinkTimer.current);
     clearTimeout(timerRef.current);
     clearTimeout(hintTimer.current);
     busyRef.current = false;
@@ -577,11 +697,36 @@ export default function GameApp() {
     setMascotMood('idle');
     setTrophyCheer(null);
     setHomeSettingsOpen(false);
+    setNewGameConfirm(0);
+    setDrinkPhase('idle');
     setScreen('menu');
   }
 
   function startEndless() {
     openSession(createEndlessSession());
+  }
+
+  function requestStart() {
+    if (hasSave()) {
+      setNewGameConfirm(1);
+      return;
+    }
+    startEndless();
+  }
+
+  function cancelNewGame() {
+    setNewGameConfirm(0);
+  }
+
+  function confirmNewGame() {
+    if (newGameConfirm < 2) {
+      setNewGameConfirm(2);
+      return;
+    }
+    clearSave();
+    setSaveAvailable(false);
+    setNewGameConfirm(0);
+    startEndless();
   }
 
   function startTest() {
@@ -726,7 +871,7 @@ export default function GameApp() {
       };
       if (refund > 0) setMoveFloat({ id: nextOverlayId(), text: `+${refund} Moves` });
       if (drop.dropped) {
-        setDropFly({ id: nextOverlayId(), item: drop.dropped });
+        setDropFly({ id: nextOverlayId(), item: drop.dropped, ...itemFlyPath(drop.dropped) });
         reactMascot('excited');
       }
     }
@@ -741,7 +886,7 @@ export default function GameApp() {
       protectedIce,
       score: current.score + gained,
     });
-    setSession(scoredNow);
+    rememberClearedJuice(scoredNow, result.eliminated.length);
     if (result.eliminated.length >= 12) {
       reactMascot('surprise', 700);
       moodTimer.current = setTimeout(() => reactMascot('clap', 1100), 700);
@@ -760,9 +905,10 @@ export default function GameApp() {
     setTriangle(null);
     setPieces(piecesFromGrid(cleared));
     const scoredSession = {
-      ...scoredNow,
+      ...sessionRef.current,
       fruits: cleared,
     };
+    sessionRef.current = scoredSession;
     setSession(scoredSession);
     await settleAndMaybeShuffle(scoredSession, { triangleClear: current.mode !== 'test' });
   }
@@ -809,7 +955,7 @@ export default function GameApp() {
       return;
     }
     if (current.mode !== 'test') {
-      setMoveFloat({ id: nextOverlayId(), text: `+${outcome.gain} Moves`, nearMoves: true });
+      setMoveFloat({ id: nextOverlayId(), text: `+${outcome.gain}步`, nearMoves: true });
     }
     await wait(timerRef, Math.round(EndlessModeConfig.medkitAnimationMs / 2));
     if (runRef.current !== runId) return;
@@ -958,7 +1104,7 @@ export default function GameApp() {
       stats,
       score: current.score + blasted.score,
     });
-    setSession(scoredBomb);
+    rememberClearedJuice(scoredBomb, blasted.eliminated.length);
     await wait(timerRef, EXPLODE_MS);
     if (runRef.current !== runId) return;
     await playJuice(blasted.eliminated.length, runId);
@@ -967,11 +1113,12 @@ export default function GameApp() {
     setBlast(null);
     setPieces(piecesFromGrid(blasted.fruits));
     const next = {
-      ...scoredBomb,
+      ...sessionRef.current,
       fruits: blasted.fruits,
       ice: blasted.ice,
       protectedIce: [],
     };
+    sessionRef.current = next;
     setSession(next);
     await settleAndMaybeShuffle(next, { triangleClear: false });
   }
@@ -1018,7 +1165,7 @@ export default function GameApp() {
       stats,
       score: current.score + shotResult.score,
     });
-    setSession(scoredShot);
+    rememberClearedJuice(scoredShot, shotResult.eliminated.length);
     await wait(timerRef, EndlessModeConfig.pistolAnimationMs);
     if (runRef.current !== runId) return;
     await playJuice(shotResult.eliminated.length, runId);
@@ -1027,11 +1174,12 @@ export default function GameApp() {
     setShot(null);
     setPieces(piecesFromGrid(shotResult.fruits));
     const next = {
-      ...scoredShot,
+      ...sessionRef.current,
       fruits: shotResult.fruits,
       ice: shotResult.ice,
       protectedIce: [],
     };
+    sessionRef.current = next;
     setSession(next);
     await settleAndMaybeShuffle(next, { triangleClear: false });
   }
@@ -1043,7 +1191,8 @@ export default function GameApp() {
   }
 
   function handleSaveAndExit() {
-    if (session?.mode === 'endless' && !session.gameOver) writeSave(cloneSession(session));
+    const current = sessionRef.current;
+    if (current?.mode === 'endless' && !current.gameOver) writeSave(cloneSession(current));
     setSaveAvailable(hasSave());
     goMenu();
   }
@@ -1075,8 +1224,11 @@ export default function GameApp() {
             saveAvailable={saveAvailable}
             mascotBlink={mascotBlink}
             settingsOpen={homeSettingsOpen}
+            newGameConfirm={newGameConfirm}
             onContinue={continueGame}
-            onStart={startEndless}
+            onStart={requestStart}
+            onCancelNewGame={cancelNewGame}
+            onConfirmNewGame={confirmNewGame}
             onTrophy={() => setScreen('trophy')}
             onOpenSettings={() => setHomeSettingsOpen(true)}
             onCloseSettings={() => setHomeSettingsOpen(false)}
@@ -1124,6 +1276,7 @@ export default function GameApp() {
             juiceFill={juiceFill}
             juicePhase={juicePhase}
             cupReplacing={cupReplacing}
+            drinkPhase={drinkPhase}
             mascotMood={mascotMood}
             mascotBlink={mascotBlink}
             trophyCheer={trophyCheer}
@@ -1172,7 +1325,13 @@ export default function GameApp() {
   );
 }
 
-function mascotSrc(mood, blink, pose) {
+function mascotSrc(mood, blink, pose, drinkPhase) {
+  if (drinkPhase === 'notice') return CHILD_ART.leanRight;
+  if (drinkPhase === 'pickup') return CHILD_ART.pickup;
+  if (drinkPhase === 'drink') return CHILD_ART.drink;
+  if (drinkPhase === 'satisfied' || drinkPhase === 'return') return CHILD_ART.satisfied;
+  if (pose === 'lean') return CHILD_ART.leanRight;
+  if (pose === 'standLeft') return blink ? CHILD_ART.standLeft : CHILD_ART.standLeft;
   if (mood === 'smile') return CHILD_ART.smile;
   if (mood === 'surprise') return CHILD_ART.surprise;
   if (mood === 'clap') return CHILD_ART.clap;
@@ -1180,15 +1339,14 @@ function mascotSrc(mood, blink, pose) {
   if (mood === 'excited') return CHILD_ART.excited;
   if (mood === 'encourage') return CHILD_ART.encourage;
   if (mood === 'comfort') return CHILD_ART.comfort;
-  if (pose === 'lean') return blink ? CHILD_ART.blink : CHILD_ART.lean;
   return blink ? CHILD_ART.smile : CHILD_ART.stand;
 }
 
-function Mascot({ mood = 'idle', blink = false, pose = 'stand', className = '' }) {
+function Mascot({ mood = 'idle', blink = false, pose = 'stand', drinkPhase = 'idle', className = '' }) {
   return (
     <img
       className={`mascot ${className}`.trim()}
-      src={mascotSrc(mood, blink, pose)}
+      src={mascotSrc(mood, blink, pose, drinkPhase)}
       alt=""
       draggable="false"
     />
@@ -1199,8 +1357,11 @@ function MenuScreen({
   saveAvailable,
   mascotBlink,
   settingsOpen,
+  newGameConfirm,
   onContinue,
   onStart,
+  onCancelNewGame,
+  onConfirmNewGame,
   onTrophy,
   onOpenSettings,
   onCloseSettings,
@@ -1212,17 +1373,21 @@ function MenuScreen({
       <h1>水果三角乐</h1>
       <div className="home-stage">
         <img className="home-juicer" src={juicerUrl} alt="" draggable="false" />
-        <Mascot pose="stand" blink={mascotBlink} className="home-child" />
+        <Mascot pose="standLeft" blink={mascotBlink} className="home-child" />
       </div>
       <div className="menu-actions">
-        <button type="button" className="btn primary start-btn" onClick={onStart}>
-          开始游戏
-        </button>
         {saveAvailable && (
-          <button type="button" className="btn continue-btn" onClick={onContinue}>
+          <button type="button" className="btn primary start-btn" onClick={onContinue}>
             继续游戏
           </button>
         )}
+        <button
+          type="button"
+          className={saveAvailable ? 'btn quiet new-game-btn' : 'btn primary start-btn'}
+          onClick={onStart}
+        >
+          开始新游戏
+        </button>
         <button type="button" className="btn ghost" onClick={onTrophy}>
           荣誉陈列室
         </button>
@@ -1230,6 +1395,17 @@ function MenuScreen({
           设置
         </button>
       </div>
+      {newGameConfirm > 0 && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-game-confirm">
+          <div className="modal-card">
+            <p id="new-game-confirm">开始新游戏将结束您当前的游戏，是否继续？</p>
+            <div className="menu-actions">
+              <button type="button" className="btn primary" autoFocus onClick={onCancelNewGame}>取消</button>
+              <button type="button" className="btn quiet" onClick={onConfirmNewGame}>继续</button>
+            </div>
+          </div>
+        </div>
+      )}
       {settingsOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card">
@@ -1272,7 +1448,7 @@ function TrophyRoomScreen({ records, mascotMood, mascotBlink, onBack }) {
             })}
           </div>
         </div>
-        <Mascot mood={mascotMood === 'clap' ? 'clap' : 'idle'} blink={mascotBlink} className="trophy-child" />
+        <Mascot mood={mascotMood === 'clap' ? 'clap' : 'idle'} blink={mascotBlink} pose={mascotMood === 'clap' ? 'stand' : 'standLeft'} className="trophy-child" />
       </div>
     </section>
   );
@@ -1331,6 +1507,7 @@ function PlayScreen({
   juiceFill,
   juicePhase,
   cupReplacing,
+  drinkPhase,
   mascotMood,
   mascotBlink,
   trophyCheer,
@@ -1406,9 +1583,10 @@ function PlayScreen({
                 <button
                   key={key}
                   type="button"
-                  className={`cell fruit${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}${rangeKeys.has(key) ? ' blast-range' : ''}${pistolKeys.has(key) ? ' pistol-range' : ''}`}
+                  className={`cell fruit fruit-${session.fruits[y][x]}${selected ? ' selected' : ''}${frozen ? ' frozen' : ''}${rangeKeys.has(key) ? ' blast-range' : ''}${pistolKeys.has(key) ? ' pistol-range' : ''}`}
                   data-x={x}
                   data-y={y}
+                  data-fruit={session.fruits[y][x]}
                   data-ice={session.ice[y][x]}
                   disabled={locked}
                   onClick={() => onToggle(x, y)}
@@ -1427,13 +1605,15 @@ function PlayScreen({
             const hitting = shooting && shot?.keys?.has(key);
             const refreshing = phase === 'refresh';
             const pulled = gathering && clearedKeys.has(key);
+            const selected = selectedKeys.has(key);
             const offset = blasting ? blastOffset(piece, blast) : { dx: 0, dy: 0 };
             const falling = (piece.fromY != null && piece.fromY !== piece.y)
               || (piece.fromX != null && piece.fromX !== piece.x);
             return (
               <div
                 key={piece.id}
-                className={`fruit-piece${slicing ? ' slicing' : ''}${blasting ? ' blasting' : ''}${hitting ? ' shot' : ''}${refreshing ? ' refreshing' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}${pulled ? ' gathering' : ''}`}
+                className={`fruit-piece fruit-${piece.fruit}${selected ? ' selected' : ''}${slicing ? ' slicing' : ''}${blasting ? ' blasting' : ''}${hitting ? ' shot' : ''}${refreshing ? ' refreshing' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}${pulled ? ' gathering' : ''}`}
+                data-fruit={piece.fruit}
                 style={{
                   '--x': piece.x,
                   '--y': piece.y,
@@ -1610,15 +1790,15 @@ function PlayScreen({
         </button>
       </div>
 
-      <div className={`juice-station${juicePhase === 'blend' ? ' running' : ''}${cupReplacing ? ' replacing' : ''}`}>
-        <Mascot mood={mascotMood} blink={mascotBlink} pose="lean" className="play-child" />
+      <div className={`juice-station${juicePhase === 'blend' ? ' running' : ''}${cupReplacing ? ' replacing' : ''}${drinkPhase !== 'idle' ? ` drinking drink-${drinkPhase}` : ''}`}>
+        <Mascot mood={mascotMood} blink={mascotBlink} pose="lean" drinkPhase={drinkPhase} className="play-child" />
         <div className="spout-cup">
           <img className="spout-art" src={spoutUrl} alt="" draggable="false" />
           {juicePhase === 'pour' && (
             <img className="juice-stream" src={juicePourUrl} alt="" draggable="false" />
           )}
           <div className="cup-wrap">
-            <div className="juice-fill" style={{ height: `${Math.max(0, Math.min(100, juiceFill)) * 0.72}%` }} />
+            <div className="juice-fill" style={{ height: `${juiceFillRatio(juiceFill) * 72}%` }} />
             <img className="cup-art" src={cupUrl} alt="" draggable="false" />
           </div>
         </div>
@@ -1635,7 +1815,17 @@ function PlayScreen({
         <img className="crosshair-follower" src={crosshairUrl} alt="" draggable="false" style={{ left: dragPos.x, top: dragPos.y }} />
       )}
       {dropFly && (
-        <img className="drop-fly" src={dropIconFor(dropFly.item)} alt="" />
+        <img
+          className="drop-fly"
+          src={dropIconFor(dropFly.item)}
+          alt=""
+          style={{
+            '--from-x': `${dropFly.fromX ?? window.innerWidth / 2}px`,
+            '--from-y': `${dropFly.fromY ?? window.innerHeight * 0.7}px`,
+            '--to-x': `${dropFly.toX ?? window.innerWidth / 2}px`,
+            '--to-y': `${dropFly.toY ?? window.innerHeight * 0.62}px`,
+          }}
+        />
       )}
       {trophyCheer && (
         <div key={trophyCheer.id} className="trophy-cheer" role="status">

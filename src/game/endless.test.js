@@ -147,7 +147,7 @@ test('zero pistol or bomb count cannot be used, and a count over 100 can', () =>
   assert.equal(used.session.items.bomb, 100);
 });
 
-test('medkit adds 5 moves, refreshes fruit, keeps ice, and leaves a legal triangle', () => {
+test('medkit adds 10 moves, refreshes fruit, keeps ice, and leaves a legal triangle', () => {
   const session = createEndlessSession(seeded(11));
   session.ice[2][2] = 1;
   session.moves = 30;
@@ -157,7 +157,10 @@ test('medkit adds 5 moves, refreshes fruit, keeps ice, and leaves a legal triang
   const score = session.score;
   const used = applyMedkit(session, seeded(12));
   assert.equal(used.ok, true);
-  assert.equal(used.session.moves, 35);
+  assert.equal(used.session.moves, 40);
+  assert.equal(used.gain, 10);
+  assert.equal(used.session.juice, 0);
+  assert.equal(used.session.pendingJuiceRewards, 0);
   assert.equal(used.session.items.medkit, 0);
   assert.equal(used.session.level, level);
   assert.equal(used.session.score, score);
@@ -166,7 +169,7 @@ test('medkit adds 5 moves, refreshes fruit, keeps ice, and leaves a legal triang
   assert.equal(hasValidTriangle(used.session.mask, used.session.fruits, used.session.ice), true);
   const allowed = new Set(kindsForLevel(level));
   assert.equal(used.session.fruits.every((row) => row.every((fruit) => allowed.has(fruit))), true);
-  assert.equal(settleMoves(used.session.moves, 1), 35);
+  assert.equal(settleMoves(used.session.moves, 1), 40);
   assert.equal(used.session.triangleClears, session.triangleClears);
 
   const again = applyMedkit(used.session, seeded(13));
@@ -188,7 +191,7 @@ test('moves at zero wait for a medkit instead of ending the game', () => {
 
   const continued = applyMedkit(held.session, seeded(24));
   assert.equal(continued.ok, true);
-  assert.equal(continued.session.moves, 5);
+  assert.equal(continued.session.moves, 10);
   assert.equal(continued.session.movesExhausted, false);
   assert.equal(continued.session.gameOver, false);
 

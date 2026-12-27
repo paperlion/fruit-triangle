@@ -6,6 +6,7 @@ import juicePourUrl from './assets/kitchen/juice-pour.png';
 import iceUrl from './assets/kitchen/ice-cube.png';
 import cabinetUrl from './assets/kitchen/trophy-cabinet.png';
 import childStandUrl from './assets/kitchen/child-stand.png';
+import childStandLeftUrl from './assets/kitchen/child-stand-left.png';
 import childSmileUrl from './assets/kitchen/child-smile.png';
 import childClapUrl from './assets/kitchen/child-clap.png';
 import childSurpriseUrl from './assets/kitchen/child-surprise.png';
@@ -15,6 +16,10 @@ import childEncourageUrl from './assets/kitchen/child-encourage.png';
 import childHappyUrl from './assets/kitchen/child-happy.png';
 import childLeanUrl from './assets/kitchen/child-lean.png';
 import childLeanBlinkUrl from './assets/kitchen/child-lean-blink.png';
+import childLeanRightUrl from './assets/kitchen/child-lean-right.png';
+import childPickupUrl from './assets/kitchen/child-pickup.png';
+import childDrinkUrl from './assets/kitchen/child-drink.png';
+import childSatisfiedUrl from './assets/kitchen/child-satisfied.png';
 import appleUrl from './assets/kitchen/fruit-apple.png';
 import bananaUrl from './assets/kitchen/fruit-banana.png';
 import kiwiUrl from './assets/kitchen/fruit-kiwi.png';
@@ -55,6 +60,7 @@ export const TROPHY_ART = {
 
 export const CHILD_ART = {
   stand: childStandUrl,
+  standLeft: childStandLeftUrl,
   smile: childSmileUrl,
   clap: childClapUrl,
   surprise: childSurpriseUrl,
@@ -63,6 +69,10 @@ export const CHILD_ART = {
   encourage: childEncourageUrl,
   lean: childLeanUrl,
   blink: childLeanBlinkUrl,
+  leanRight: childLeanRightUrl,
+  pickup: childPickupUrl,
+  drink: childDrinkUrl,
+  satisfied: childSatisfiedUrl,
   happy: childHappyUrl,
 };
 

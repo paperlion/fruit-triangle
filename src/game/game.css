@@ -153,10 +153,14 @@ h1 {
   font-size: 28px;
 }
 
-.continue-btn {
-  background: #ffe0b0;
-  color: #5a2d12;
+.continue-btn,
+.btn.quiet,
+.new-game-btn {
+  background: #fff6e8;
+  color: #6a4630;
+  box-shadow: 0 5px 0 #d7b48a;
 }
+
 
 .btn.accent {
   background: #ef7a32;
@@ -199,7 +203,7 @@ h1 {
     inset 0 0 0 4px rgba(255, 246, 232, 0.92),
     inset 0 -14px 22px rgba(120, 64, 24, 0.12),
     0 12px 22px rgba(70, 36, 12, 0.22);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .juice-hud {
@@ -224,7 +228,7 @@ h1 {
 }
 
 .hud-score { text-align: left; }
-.hud-moves { text-align: right; position: relative; }
+.hud-moves { text-align: right; position: relative; overflow: visible; z-index: 4; }
 
 .hud-score span,
 .hud-moves span {
@@ -247,6 +251,8 @@ h1 {
 }
 
 .board-wrap {
+  --pad: 7px;
+  --gap: 3px;
   position: relative;
   width: min(100%, calc(100dvh - 332px));
   flex: 0 0 auto;
@@ -277,19 +283,19 @@ h1 {
   display: grid;
   width: 100%;
   height: 100%;
-  gap: 2px;
-  padding: 6px;
+  gap: var(--gap);
+  padding: var(--pad);
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 248, 236, 0.42);
 }
 
 .cell {
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1.5px solid rgba(122, 74, 40, 0.28);
   border-radius: 8px;
   min-width: 0;
   min-height: 0;
   padding: 0;
-  background: rgba(255, 255, 255, 0.18);
+  background: #f4eadc;
 }
 
 .cell.hole {
@@ -302,10 +308,23 @@ h1 {
   justify-content: center;
 }
 
+.cell.fruit.fruit-apple,
+.fruit-piece.fruit-apple { background: #f6d6d4; }
+.cell.fruit.fruit-banana,
+.fruit-piece.fruit-banana { background: #f7efc8; }
+.cell.fruit.fruit-blueberry,
+.fruit-piece.fruit-blueberry { background: #d5e4f4; }
+.cell.fruit.fruit-kiwi,
+.fruit-piece.fruit-kiwi { background: #dceccf; }
+.cell.fruit.fruit-orange,
+.fruit-piece.fruit-orange { background: #f8e0c4; }
+.cell.fruit.fruit-grape,
+.fruit-piece.fruit-grape { background: #e6d8f0; }
+.cell.fruit.fruit-peach,
+.fruit-piece.fruit-peach { background: #f6ddd0; }
+
 .cell.fruit.selected {
-  outline: 3px solid #ffb000;
-  background: rgba(255, 214, 110, 0.55);
-  box-shadow: 0 0 0 2px #fff4c8;
+  box-shadow: none;
 }
 
 .cell.fruit:disabled {
@@ -315,19 +334,41 @@ h1 {
 .fruit-layer,
 .ice-layer {
   position: absolute;
-  inset: 6px;
+  inset: 0;
   pointer-events: none;
 }
 
-.fruit-piece {
+.fruit-layer {
+  z-index: 1;
+}
+
+.ice-layer {
+  z-index: 2;
+}
+
+.fruit-piece,
+.ice-piece {
   position: absolute;
-  width: calc(100% / var(--cols));
-  height: calc(100% / var(--rows));
-  left: calc(var(--x) * 100% / var(--cols));
-  top: calc(var(--y) * 100% / var(--rows));
+  width: calc((100% - 2 * var(--pad) - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  height: calc((100% - 2 * var(--pad) - (var(--rows) - 1) * var(--gap)) / var(--rows));
+  left: calc(var(--pad) + var(--x) * ((100% - 2 * var(--pad) - (var(--cols) - 1) * var(--gap)) / var(--cols) + var(--gap)));
+  top: calc(var(--pad) + var(--y) * ((100% - 2 * var(--pad) - (var(--rows) - 1) * var(--gap)) / var(--rows) + var(--gap)));
+}
+
+.fruit-piece {
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1.5px solid rgba(122, 74, 40, 0.28);
+  border-radius: 8px;
+  padding: 2px;
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+.fruit-piece.selected {
+  box-shadow: 0 0 0 2px #3a2416, 0 0 0 4px #d4a017;
+  z-index: 2;
 }
 
 .fruit-piece.moving {
@@ -345,8 +386,8 @@ h1 {
 
 .fruit-icon,
 .fruit-icon img {
-  width: 96%;
-  height: 96%;
+  width: 100%;
+  height: 100%;
   display: block;
   object-fit: contain;
 }
@@ -383,11 +424,14 @@ h1 {
 .move-float.near-moves {
   position: absolute;
   left: auto;
-  right: 8px;
-  top: auto;
-  bottom: -6px;
+  right: 4px;
+  top: calc(100% + 2px);
+  bottom: auto;
   transform: none;
-  animation: moves-gain 0.72s ease-out forwards;
+  font-size: 28px;
+  white-space: nowrap;
+  z-index: 6;
+  animation: moves-gain 0.9s ease-out forwards;
 }
 
 .board-banner {
@@ -405,8 +449,8 @@ h1 {
 
 .drop-fly {
   position: fixed;
-  left: 50%;
-  top: 42%;
+  left: var(--from-x, 50%);
+  top: var(--from-y, 72%);
   width: 48px;
   height: 48px;
   z-index: 45;
@@ -421,11 +465,9 @@ h1 {
 }
 
 .ice-piece {
-  position: absolute;
-  width: calc(100% / var(--cols));
-  height: calc(100% / var(--rows));
-  left: calc(var(--x) * 100% / var(--cols));
-  top: calc(var(--y) * 100% / var(--rows));
+  padding: 3px;
+  box-sizing: border-box;
+  z-index: 2;
 }
 
 .ice-icon,
@@ -440,7 +482,7 @@ h1 {
 }
 
 .ice-icon img {
-  opacity: 0.9;
+  opacity: 0.62;
 }
 
 .ice-icon.cracked img {
@@ -459,28 +501,31 @@ h1 {
 
 .triangle-overlay {
   position: absolute;
-  inset: 6px;
-  width: calc(100% - 12px);
-  height: calc(100% - 12px);
+  left: var(--pad);
+  top: var(--pad);
+  width: calc(100% - 2 * var(--pad));
+  height: calc(100% - 2 * var(--pad));
   pointer-events: none;
+  z-index: 4;
 }
 
 .triangle-fill {
-  fill: rgba(255, 168, 40, 0.28);
+  fill: none;
   stroke: #ff8a00;
-  stroke-width: 0.22;
+  stroke-width: 0.16;
+  stroke-linejoin: round;
 }
 
 .triangle-fill.hint {
-  fill: rgba(255, 138, 0, 0.22);
+  fill: none;
   stroke: #e36a00;
-  stroke-width: 0.24;
+  stroke-width: 0.18;
 }
 
 .hint-vertex {
   fill: none;
   stroke: #c85a18;
-  stroke-width: 0.14;
+  stroke-width: 0.1;
 }
 
 .item-bar {
@@ -564,7 +609,7 @@ h1 {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 4px 8px 8px;
+  padding: 2px 8px 6px;
   margin: 0 8px;
   border-radius: 18px 18px 22px 22px;
   background: linear-gradient(180deg, #f0d2aa, #e6be90);
@@ -579,40 +624,62 @@ h1 {
   width: auto;
   pointer-events: none;
   z-index: 2;
-  animation: mascot-look 5.6s ease-in-out infinite;
+}
+
+.juice-station.drinking .play-child {
+  height: min(96%, 236px);
+}
+
+.juice-station.drink-notice .play-child {
+  animation: mascot-notice 0.32s ease;
 }
 
 .spout-cup {
   position: relative;
-  width: 168px;
+  width: 148px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  margin-top: 2px;
+  margin-top: 0;
 }
 
 .spout-art {
-  width: 128px;
-  height: 78px;
+  width: 112px;
+  height: 62px;
   object-fit: contain;
-  margin-bottom: -10px;
+  margin-bottom: 2px;
+  transform: translate(6px, 0);
+  position: relative;
+  z-index: 4;
 }
 
 .juice-stream {
   position: absolute;
-  top: 50px;
-  width: 34px;
-  height: 74px;
+  top: 48px;
+  left: 61%;
+  width: 18px;
+  height: 40px;
   object-fit: contain;
-  z-index: 3;
-  animation: juice-pour 0.32s ease-in;
+  z-index: 5;
+  transform: translateX(-50%);
+  animation: juice-pour 0.42s ease-in;
 }
 
 .cup-wrap {
   position: relative;
   width: 112px;
   height: 142px;
+  margin-top: 0;
+}
+
+.juice-station.drinking .cup-wrap {
+  opacity: 0;
+}
+
+.juice-station.drink-return .cup-wrap,
+.juice-station.drink-notice .cup-wrap {
+  opacity: 1;
 }
 
 .cup-art {
@@ -632,7 +699,7 @@ h1 {
   background: linear-gradient(180deg, #ffd27a, #ef8d28);
   border-radius: 0 0 14px 14px;
   z-index: 1;
-  transition: height 0.28s ease;
+  transition: height 0.55s ease;
 }
 
 .juice-station.replacing .cup-wrap {
@@ -906,12 +973,10 @@ h1 {
 }
 
 .cell.fruit.pistol-range {
-  background: rgba(255, 180, 170, 0.55);
   box-shadow: inset 0 0 0 2px #b42318;
 }
 
 .cell.fruit.blast-range {
-  background: rgba(255, 176, 80, 0.55);
   box-shadow: inset 0 0 0 2px #ff6a1a;
 }
 
@@ -989,7 +1054,7 @@ h1 {
 .shot-layer,
 .heal-layer {
   position: absolute;
-  inset: 6px;
+  inset: 0;
   pointer-events: none;
   z-index: 6;
 }
@@ -1186,6 +1251,7 @@ h1 {
   width: 78px;
   height: 42px;
   margin-bottom: -6px;
+  transform: translate(8px, 2px);
 }
 
 .play-panel.testing .juice-stream {
@@ -1200,12 +1266,12 @@ h1 {
 
 @keyframes fruit-fall {
   from {
-    left: calc(var(--from-x) * 100% / var(--cols));
-    top: calc(var(--from-y) * 100% / var(--rows));
+    left: calc(var(--pad) + var(--from-x) * ((100% - 2 * var(--pad) - (var(--cols) - 1) * var(--gap)) / var(--cols) + var(--gap)));
+    top: calc(var(--pad) + var(--from-y) * ((100% - 2 * var(--pad) - (var(--rows) - 1) * var(--gap)) / var(--rows) + var(--gap)));
   }
   to {
-    left: calc(var(--x) * 100% / var(--cols));
-    top: calc(var(--y) * 100% / var(--rows));
+    left: calc(var(--pad) + var(--x) * ((100% - 2 * var(--pad) - (var(--cols) - 1) * var(--gap)) / var(--cols) + var(--gap)));
+    top: calc(var(--pad) + var(--y) * ((100% - 2 * var(--pad) - (var(--rows) - 1) * var(--gap)) / var(--rows) + var(--gap)));
   }
 }
 
@@ -1249,9 +1315,24 @@ h1 {
 }
 
 @keyframes drop-fly {
-  0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
+  0% {
+    left: var(--from-x, 50%);
+    top: var(--from-y, 72%);
+    transform: translate(-50%, -50%) scale(0.7);
+    opacity: 0;
+  }
   20% { opacity: 1; }
-  100% { transform: translate(40px, 180px) scale(0.55); opacity: 0.2; }
+  100% {
+    left: var(--to-x, 50%);
+    top: var(--to-y, 62%);
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0.15;
+  }
+}
+
+@keyframes mascot-notice {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-7px); }
 }
 
 @keyframes fuse-flicker {
@@ -1385,13 +1466,13 @@ h1 {
 }
 
 @keyframes juice-pour {
-  from { transform: scaleY(0.2); opacity: 0.4; }
-  to { transform: scaleY(1); opacity: 1; }
+  from { transform: translateX(-50%) scaleY(0.2); opacity: 0.4; }
+  to { transform: translateX(-50%) scaleY(1); opacity: 1; }
 }
 
 @keyframes juicer-run {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(1px); }
+  0%, 100% { transform: translate(6px, 0); }
+  50% { transform: translate(6px, 1px); }
 }
 
 @keyframes cup-swap {
@@ -1423,8 +1504,8 @@ h1 {
   .play-child { height: min(100%, 108px); }
   .spout-cup { width: 132px; }
   .cup-wrap { width: 62px; height: 68px; }
-  .spout-art { width: 76px; height: 38px; margin-bottom: -6px; }
-  .juice-stream { top: 30px; width: 22px; height: 40px; }
+  .spout-art { width: 78px; height: 40px; margin-bottom: 1px; transform: translate(4px, 0); }
+  .juice-stream { top: 30px; left: 60%; width: 16px; height: 28px; }
   .home-stage { padding-bottom: 56px; }
   .home-juicer { height: min(30dvh, 196px); }
   .home-child { height: min(28dvh, 180px); }

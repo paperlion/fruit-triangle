@@ -2,6 +2,7 @@ import { EndlessModeConfig, kindsForLevel } from './EndlessModeConfig.js';
 import { FRUIT_TYPES } from './board.js';
 import { cloneSession, emptyStats } from './endless.js';
 import { normalizeItems } from './items.js';
+import { normalizeJuice, normalizePendingRewards } from './juice.js';
 import {
   applyTrophyAwards,
   emptyTrophies,
@@ -127,6 +128,8 @@ export function writeSave(session) {
     ...cloneSession(session),
     items: normalizeItems(session.items),
     awardedTrophies: normalizeAwarded(session.awardedTrophies),
+    juice: normalizeJuice(session.juice),
+    pendingJuiceRewards: normalizePendingRewards(session.pendingJuiceRewards),
     savedAt: Date.now(),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -142,6 +145,8 @@ export function sessionFromSave(save) {
       stats: save.stats || emptyStats(),
       items: normalizeItems(save.items),
       awardedTrophies: normalizeAwarded(save.awardedTrophies),
+      juice: normalizeJuice(save.juice),
+      pendingJuiceRewards: normalizePendingRewards(save.pendingJuiceRewards),
     }),
     mode: 'endless',
   };
