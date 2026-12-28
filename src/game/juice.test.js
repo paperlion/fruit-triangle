@@ -4,6 +4,7 @@ import { EndlessModeConfig } from './EndlessModeConfig.js';
 import {
   addClearedJuice,
   claimJuiceReward,
+  juiceFillRatio,
   juiceFromClear,
   pourJuice,
   rollJuiceReward,
@@ -19,8 +20,8 @@ function seeded(seed) {
   };
 }
 
-test('each cleared fruit adds one juice and a cup holds 1000', () => {
-  assert.equal(EndlessModeConfig.juiceCapacity, 1000);
+test('each cleared fruit adds one juice and a cup holds 200', () => {
+  assert.equal(EndlessModeConfig.juiceCapacity, 200);
   assert.equal(EndlessModeConfig.juicePerFruit, 1);
   assert.equal(juiceFromClear(0), 0);
   assert.equal(juiceFromClear(7), 7);
@@ -28,10 +29,16 @@ test('each cleared fruit adds one juice and a cup holds 1000', () => {
   const partial = pourJuice(120, 30);
   assert.equal(partial.fill, 150);
   assert.equal(partial.cups, 0);
-  const overflow = pourJuice(980, 50);
+  assert.equal(juiceFillRatio(50), 0.25);
+  assert.equal(juiceFillRatio(100), 0.5);
+  assert.equal(juiceFillRatio(200), 1);
+  const exact = pourJuice(190, 10);
+  assert.equal(exact.cups, 1);
+  assert.equal(exact.fill, 0);
+  const overflow = pourJuice(180, 50);
   assert.equal(overflow.cups, 1);
   assert.equal(overflow.fill, 30);
-  const many = pourJuice(900, 1200);
+  const many = pourJuice(100, 400);
   assert.equal(many.cups, 2);
   assert.equal(many.fill, 100);
 });
@@ -86,10 +93,10 @@ test('triangle clears add juice, while magnifier and medkit do not', () => {
 });
 
 test('overflow queues one reward per finished cup and keeps leftover juice', () => {
-  const session = addClearedJuice({ juice: 990, pendingJuiceRewards: 0 }, 25);
+  const session = addClearedJuice({ juice: 190, pendingJuiceRewards: 0 }, 25);
   assert.equal(session.pendingJuiceRewards, 1);
   assert.equal(session.juice, 15);
-  const stacked = addClearedJuice({ juice: 10, pendingJuiceRewards: 1 }, 2000);
+  const stacked = addClearedJuice({ juice: 10, pendingJuiceRewards: 1 }, 400);
   assert.equal(stacked.pendingJuiceRewards, 3);
   assert.equal(stacked.juice, 10);
 });

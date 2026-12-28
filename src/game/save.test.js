@@ -5,6 +5,7 @@ import { juiceFromClear, pourJuice, formatGrouped } from './juice.js';
 import {
   awardSessionTrophies,
   loadRecords,
+  loadSave,
   sessionFromSave,
   writeRecords,
   writeSave,
@@ -33,7 +34,7 @@ function sampleSession(score, awardedTrophies = []) {
     items: { magnifier: 1, bomb: 0, pistol: 2, medkit: 0 },
     kinds: ['apple', 'banana', 'kiwi', 'blueberry'],
     awardedTrophies,
-    juice: 240,
+    juice: 140,
     pendingJuiceRewards: 1,
     gameOver: false,
   };
@@ -75,7 +76,7 @@ test('juice fill grows with cleared fruit and carries overflow to the next cup',
   const poured = pourJuice(40, juiceFromClear(3));
   assert.equal(poured.replaced, false);
   assert.equal(poured.fill, 43);
-  const full = pourJuice(990, 40);
+  const full = pourJuice(190, 40);
   assert.equal(full.replaced, true);
   assert.equal(full.cups, 1);
   assert.equal(full.fill, 30);
@@ -87,7 +88,7 @@ test('continue keeps juice and does not re-grant a claimed cup reward', () => {
   const session = sampleSession(1200);
   writeSave(session);
   const restored = sessionFromSave(JSON.parse(localStorage.getItem('fruit-triangle-save-v5')));
-  assert.equal(restored.juice, 240);
+  assert.equal(restored.juice, 140);
   assert.equal(restored.pendingJuiceRewards, 1);
   const claimed = {
     ...restored,
@@ -96,7 +97,26 @@ test('continue keeps juice and does not re-grant a claimed cup reward', () => {
   };
   writeSave(claimed);
   const again = sessionFromSave(JSON.parse(localStorage.getItem('fruit-triangle-save-v5')));
-  assert.equal(again.juice, 240);
+  assert.equal(again.juice, 140);
   assert.equal(again.pendingJuiceRewards, 0);
   assert.equal(again.items.bomb, claimed.items.bomb);
+});
+
+test('older saves above the cup capacity keep overflow and queue full cups', () => {
+  globalThis.localStorage = memoryStorage();
+  const legacy = { ...sampleSession(1200), juice: 650, pendingJuiceRewards: 1 };
+  localStorage.setItem('fruit-triangle-save-v5', JSON.stringify(legacy));
+  const restored = sessionFromSave(loadSave());
+  assert.equal(restored.juice, 50);
+  assert.equal(restored.pendingJuiceRewards, 4);
+  assert.deepEqual(restored.items, legacy.items);
+
+  writeSave(restored);
+  const again = sessionFromSave(loadSave());
+  assert.equal(again.juice, 50);
+  assert.equal(again.pendingJuiceRewards, 4);
+
+  const exact = sessionFromSave({ ...legacy, juice: 200, pendingJuiceRewards: 0 });
+  assert.equal(exact.juice, 0);
+  assert.equal(exact.pendingJuiceRewards, 1);
 });

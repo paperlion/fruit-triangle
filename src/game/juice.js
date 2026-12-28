@@ -24,7 +24,7 @@ export function normalizePendingRewards(value) {
 
 /**
  * Each cleared fruit adds juice. A full cup overflows into the next cup.
- * Capacity is EndlessModeConfig.juiceCapacity, currently 1000.
+ * Capacity is EndlessModeConfig.juiceCapacity, currently 200.
  */
 export function pourJuice(fill, amount) {
   const capacity = juiceCapacity();
@@ -38,6 +38,18 @@ export function pourJuice(fill, amount) {
     cups,
     replaced: cups > 0,
     leftover,
+  };
+}
+
+/**
+ * Fold stored juice that reaches or passes capacity into pending cup rewards.
+ * Older saves can hold more than one cup under the current capacity.
+ */
+export function settleJuice(juice, pendingJuiceRewards) {
+  const poured = pourJuice(juice, 0);
+  return {
+    juice: poured.fill,
+    pendingJuiceRewards: normalizePendingRewards(pendingJuiceRewards) + poured.cups,
   };
 }
 

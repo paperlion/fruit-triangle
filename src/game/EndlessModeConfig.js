@@ -29,7 +29,7 @@ export const EndlessModeConfig = {
   bombRange: 1,
   pistolAnimationMs: 640,
   medkitMoveGain: 10,
-  juiceCapacity: 1000,
+  juiceCapacity: 200,
   juicePerFruit: 1,
   juiceRewardWeights: { magnifier: 0.50, bomb: 0.25, pistol: 0.20, medkit: 0.05 },
   medkitExceedsMoveCap: true,
