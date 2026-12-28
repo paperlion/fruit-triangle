@@ -76,11 +76,11 @@ const SLICE_MS = 640;
 const GATHER_MS = 240;
 const BLEND_MS = 280;
 const POUR_MS = 420;
-const DRINK_NOTICE_MS = 320;
-const DRINK_PICKUP_MS = 420;
-const DRINK_SIP_MS = 700;
-const DRINK_SATISFIED_MS = 700;
-const DRINK_RETURN_MS = 360;
+const DRINK_NOTICE_MS = 160;
+const DRINK_PICKUP_MS = 560;
+const DRINK_SIP_MS = 640;
+const DRINK_SATISFIED_MS = 480;
+const DRINK_RETURN_MS = 340;
 const FALL_MS = 420;
 const DROP_MS = 420;
 const SHUFFLE_MS = 560;
@@ -170,6 +170,7 @@ export default function GameApp() {
   const [shot, setShot] = useState(null);
   const [moveFloat, setMoveFloat] = useState(null);
   const [dropFly, setDropFly] = useState(null);
+  const [heldReward, setHeldReward] = useState(null);
   const [banner, setBanner] = useState(null);
   const [healFx, setHealFx] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
@@ -409,7 +410,16 @@ export default function GameApp() {
 
   function waitDrink(ms) {
     return new Promise((resolve) => {
-      drinkTimer.current = setTimeout(resolve, ms);
+      let left = ms;
+      let last = Date.now();
+      const tick = () => {
+        const now = Date.now();
+        if (!window.__fruitDrinkHold) left -= now - last;
+        last = now;
+        if (left <= 0) resolve();
+        else drinkTimer.current = setTimeout(tick, 32);
+      };
+      drinkTimer.current = setTimeout(tick, 32);
     });
   }
 
@@ -449,20 +459,27 @@ export default function GameApp() {
         if (claimed.claimed) {
           sessionRef.current = claimed.session;
           setSession(claimed.session);
-          setDropFly({ id: nextOverlayId(), item: claimed.item, ...itemFlyPath(claimed.item) });
+          setHeldReward(claimed.item);
           reactMascot('excited', 900);
         }
-        await waitDrink(DRINK_SATISFIED_MS);
+        await waitDrink(220);
+        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        if (claimed.claimed) {
+          setDropFly({ id: nextOverlayId(), item: claimed.item, ...itemFlyPath(claimed.item) });
+        }
+        await waitDrink(DRINK_SATISFIED_MS - 220);
+        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        setDrinkPhase('return');
+        await waitDrink(Math.max(DRINK_RETURN_MS, FLY_MS - (DRINK_SATISFIED_MS - 220)));
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         setDropFly(null);
-        setDrinkPhase('return');
-        syncJuice(sessionRef.current);
-        await waitDrink(DRINK_RETURN_MS);
+        setHeldReward(null);
       }
     } finally {
       if (drinkRun.current === drinkId) {
         drinkBusy.current = false;
         setDrinkPhase('idle');
+        setHeldReward(null);
         setCupReplacing(false);
         syncJuice(sessionRef.current);
         if (
@@ -639,6 +656,7 @@ export default function GameApp() {
     setShot(null);
     setBanner(null);
     setDropFly(null);
+    setHeldReward(null);
     setMoveFloat(null);
     setHealFx(false);
     setTestEditing(nextSession.mode === 'test');
@@ -1265,6 +1283,7 @@ export default function GameApp() {
             shot={shot}
             moveFloat={moveFloat}
             dropFly={dropFly}
+            heldReward={heldReward}
             banner={banner}
             healFx={healFx}
             debugOpen={debugOpen}
@@ -1326,10 +1345,11 @@ export default function GameApp() {
 }
 
 function mascotSrc(mood, blink, pose, drinkPhase) {
-  if (drinkPhase === 'notice') return CHILD_ART.leanRight;
+  if (drinkPhase === 'notice') return CHILD_ART.happy;
   if (drinkPhase === 'pickup') return CHILD_ART.pickup;
   if (drinkPhase === 'drink') return CHILD_ART.drink;
-  if (drinkPhase === 'satisfied' || drinkPhase === 'return') return CHILD_ART.satisfied;
+  if (drinkPhase === 'satisfied') return CHILD_ART.satisfied;
+  if (drinkPhase === 'return') return CHILD_ART.pickup;
   if (pose === 'lean') return CHILD_ART.leanRight;
   if (pose === 'standLeft') return blink ? CHILD_ART.standLeft : CHILD_ART.standLeft;
   if (mood === 'smile') return CHILD_ART.smile;
@@ -1397,8 +1417,12 @@ function MenuScreen({
       </div>
       {newGameConfirm > 0 && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-game-confirm">
-          <div className="modal-card">
-            <p id="new-game-confirm">开始新游戏将结束您当前的游戏，是否继续？</p>
+          <div className="modal-card" data-confirm-step={newGameConfirm}>
+            <p id="new-game-confirm">
+              {newGameConfirm === 1
+                ? '开始新游戏将结束您当前的游戏，是否继续？'
+                : '再次确认：开始新游戏会清除当前进度。确定继续吗？'}
+            </p>
             <div className="menu-actions">
               <button type="button" className="btn primary" autoFocus onClick={onCancelNewGame}>取消</button>
               <button type="button" className="btn quiet" onClick={onConfirmNewGame}>继续</button>
@@ -1496,6 +1520,7 @@ function PlayScreen({
   shot,
   moveFloat,
   dropFly,
+  heldReward,
   banner,
   healFx,
   debugOpen,
@@ -1536,6 +1561,9 @@ function PlayScreen({
   const cols = session.mask[0].length;
   const testing = session.mode === 'test';
   const items = normalizeItems(session.items);
+  const shownItems = heldReward
+    ? { ...items, [heldReward]: Math.max(0, (items[heldReward] || 0) - 1) }
+    : items;
   const bombArmed = bombMode === 'armed';
   const bombDragging = bombMode === 'dragging';
   const pistolArmed = pistolMode === 'armed';
@@ -1730,63 +1758,63 @@ function PlayScreen({
       <div className="item-bar juicer-buttons" aria-label="道具栏">
         <button
           type="button"
-          className={`item-slot filled${items.magnifier <= 0 ? ' depleted' : ''}`}
+          className={`item-slot filled${shownItems.magnifier <= 0 ? ' depleted' : ''}`}
           data-slot="0"
           data-item="magnifier"
-          data-count={items.magnifier}
+          data-count={shownItems.magnifier}
           disabled={busy || items.magnifier <= 0}
-          aria-label={`${ITEM_LABEL.magnifier} x${items.magnifier}`}
+          aria-label={`${ITEM_LABEL.magnifier} x${shownItems.magnifier}`}
           onClick={onMagnifierClick}
         >
           <MagnifierIcon />
           <span className="item-name">{ITEM_LABEL.magnifier}</span>
-          <span className="item-count">x{items.magnifier}</span>
+          <span className="item-count">x{shownItems.magnifier}</span>
         </button>
         <button
           type="button"
-          className={`item-slot filled bomb-slot${items.bomb <= 0 || paidLocked ? ' depleted' : ''}${bombArmed ? ' armed' : ''}${bombDragging ? ' dragging' : ''}`}
+          className={`item-slot filled bomb-slot${shownItems.bomb <= 0 || paidLocked ? ' depleted' : ''}${bombArmed ? ' armed' : ''}${bombDragging ? ' dragging' : ''}`}
           data-slot="1"
           data-item="bomb"
-          data-count={items.bomb}
+          data-count={shownItems.bomb}
           data-bomb-mode={bombMode}
           disabled={busy || items.bomb <= 0 || paidLocked || session.movesExhausted}
-          aria-label={`${ITEM_LABEL.bomb} x${items.bomb}`}
+          aria-label={`${ITEM_LABEL.bomb} x${shownItems.bomb}`}
           onClick={onBombClick}
           onPointerDown={onBombPointerDown}
         >
           <BombIcon armed={bombArmed} />
           <span className="item-name">{ITEM_LABEL.bomb}</span>
-          <span className="item-count">x{items.bomb}</span>
+          <span className="item-count">x{shownItems.bomb}</span>
         </button>
         <button
           type="button"
-          className={`item-slot filled pistol-slot${items.pistol <= 0 || paidLocked ? ' depleted' : ''}${pistolArmed ? ' armed' : ''}${pistolDragging ? ' dragging' : ''}`}
+          className={`item-slot filled pistol-slot${shownItems.pistol <= 0 || paidLocked ? ' depleted' : ''}${pistolArmed ? ' armed' : ''}${pistolDragging ? ' dragging' : ''}`}
           data-slot="2"
           data-item="pistol"
-          data-count={items.pistol}
+          data-count={shownItems.pistol}
           data-pistol-mode={pistolMode}
           disabled={busy || items.pistol <= 0 || paidLocked || session.movesExhausted}
-          aria-label={`${ITEM_LABEL.pistol} x${items.pistol}`}
+          aria-label={`${ITEM_LABEL.pistol} x${shownItems.pistol}`}
           onClick={onPistolClick}
           onPointerDown={onPistolPointerDown}
         >
           <PistolIcon />
           <span className="item-name">{ITEM_LABEL.pistol}</span>
-          <span className="item-count">x{items.pistol}</span>
+          <span className="item-count">x{shownItems.pistol}</span>
         </button>
         <button
           type="button"
-          className={`item-slot filled${items.medkit <= 0 ? ' depleted' : ''}`}
+          className={`item-slot filled${shownItems.medkit <= 0 ? ' depleted' : ''}`}
           data-slot="3"
           data-item="medkit"
-          data-count={items.medkit}
+          data-count={shownItems.medkit}
           disabled={busy || items.medkit <= 0}
-          aria-label={`${ITEM_LABEL.medkit} x${items.medkit}`}
+          aria-label={`${ITEM_LABEL.medkit} x${shownItems.medkit}`}
           onClick={onMedkitClick}
         >
           <MedkitIcon />
           <span className="item-name">{ITEM_LABEL.medkit}</span>
-          <span className="item-count">x{items.medkit}</span>
+          <span className="item-count">x{shownItems.medkit}</span>
         </button>
       </div>
 
@@ -1795,10 +1823,15 @@ function PlayScreen({
         <div className="spout-cup">
           <img className="spout-art" src={spoutUrl} alt="" draggable="false" />
           {juicePhase === 'pour' && (
-            <img className="juice-stream" src={juicePourUrl} alt="" draggable="false" />
+            <>
+              <span className="juice-stream-flow" />
+              <img className="juice-stream" src={juicePourUrl} alt="" draggable="false" />
+            </>
           )}
-          <div className="cup-wrap">
-            <div className="juice-fill" style={{ height: `${juiceFillRatio(juiceFill) * 72}%` }} />
+          <div className="cup-wrap" data-juice={juiceFill} data-juice-capacity={juiceCapacity()}>
+            <div className="juice-well">
+              <div className="juice-fill" style={{ height: `${juiceFillRatio(juiceFill) * 100}%` }} />
+            </div>
             <img className="cup-art" src={cupUrl} alt="" draggable="false" />
           </div>
         </div>

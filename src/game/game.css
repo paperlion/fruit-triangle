@@ -367,8 +367,11 @@ h1 {
 }
 
 .fruit-piece.selected {
-  box-shadow: 0 0 0 2px #3a2416, 0 0 0 4px #d4a017;
-  z-index: 2;
+  border: 3px solid #1a0e08;
+  outline: 3px solid #f2c200;
+  outline-offset: 0;
+  box-shadow: 0 0 0 2px #fff6c8, 0 0 0 6px #6d4200, 0 0 10px rgba(90, 48, 0, 0.45);
+  z-index: 3;
 }
 
 .fruit-piece.moving {
@@ -451,11 +454,11 @@ h1 {
   position: fixed;
   left: var(--from-x, 50%);
   top: var(--from-y, 72%);
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   z-index: 45;
   pointer-events: none;
-  animation: drop-fly 0.7s ease-in forwards;
+  animation: drop-fly 0.7s ease-in-out forwards;
 }
 
 .ice-piece,
@@ -628,6 +631,7 @@ h1 {
 
 .juice-station.drinking .play-child {
   height: min(96%, 236px);
+  z-index: 9;
 }
 
 .juice-station.drink-notice .play-child {
@@ -656,14 +660,32 @@ h1 {
 
 .juice-stream {
   position: absolute;
-  top: 48px;
+  top: 40px;
   left: 61%;
-  width: 18px;
-  height: 40px;
-  object-fit: contain;
+  width: 16px;
+  height: 80px;
+  object-fit: fill;
   z-index: 5;
   transform: translateX(-50%);
-  animation: juice-pour 0.42s ease-in;
+  transform-origin: top center;
+  animation: juice-pour 0.16s ease-out;
+  pointer-events: none;
+}
+
+.juice-stream-flow {
+  position: absolute;
+  top: 38px;
+  left: 61%;
+  width: 18px;
+  height: 86px;
+  z-index: 6;
+  transform: translateX(-50%);
+  transform-origin: top center;
+  border-radius: 7px 7px 10px 10px;
+  background: linear-gradient(180deg, #ffd27a 0%, #f0a033 42%, #e88820 100%);
+  box-shadow: 0 0 0 1px rgba(176, 88, 16, 0.28);
+  pointer-events: none;
+  animation: juice-pour 0.16s ease-out;
 }
 
 .cup-wrap {
@@ -671,15 +693,40 @@ h1 {
   width: 112px;
   height: 142px;
   margin-top: 0;
+  transform-origin: 50% 80%;
+  transition: transform 0.32s ease;
 }
 
-.juice-station.drinking .cup-wrap {
-  opacity: 0;
+.juice-station {
+  overflow: visible;
+}
+
+.spout-cup {
+  overflow: visible;
+}
+
+.juice-station.drink-pickup .cup-wrap,
+.juice-station.drink-drink .cup-wrap,
+.juice-station.drink-satisfied .cup-wrap,
+.juice-station.drink-return .cup-wrap {
+  z-index: 7;
+}
+
+.juice-station.drink-pickup .cup-wrap {
+  transform: translate(-82px, -24px) rotate(-1deg) scale(0.62);
+}
+
+.juice-station.drink-drink .cup-wrap {
+  transform: translate(-86px, -72px) rotate(-40deg) scale(0.7);
+}
+
+.juice-station.drink-satisfied .cup-wrap {
+  transform: translate(-112px, -46px) rotate(0deg) scale(0.56);
 }
 
 .juice-station.drink-return .cup-wrap,
 .juice-station.drink-notice .cup-wrap {
-  opacity: 1;
+  transform: none;
 }
 
 .cup-art {
@@ -691,15 +738,33 @@ h1 {
   z-index: 2;
 }
 
-.juice-fill {
+.juice-well {
   position: absolute;
   left: 18%;
   right: 18%;
-  bottom: 11%;
-  background: linear-gradient(180deg, #ffd27a, #ef8d28);
+  top: 14%;
+  bottom: 22%;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 0 0 16px 16px;
+  pointer-events: none;
+}
+
+.juice-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #ffc24a, #e07a14);
   border-radius: 0 0 14px 14px;
   z-index: 1;
   transition: height 0.55s ease;
+}
+
+.juice-station.drink-drink .juice-fill,
+.juice-station.drink-satisfied .juice-fill,
+.juice-station.drink-return .juice-fill {
+  transition: height 0.42s ease;
 }
 
 .juice-station.replacing .cup-wrap {
@@ -1255,9 +1320,9 @@ h1 {
 }
 
 .play-panel.testing .juice-stream {
-  top: 36px;
-  width: 24px;
-  height: 46px;
+  top: 28px;
+  width: 16px;
+  height: 52px;
 }
 
 .play-panel.testing .item-slot {
@@ -1318,15 +1383,19 @@ h1 {
   0% {
     left: var(--from-x, 50%);
     top: var(--from-y, 72%);
-    transform: translate(-50%, -50%) scale(0.7);
-    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.2;
   }
-  20% { opacity: 1; }
+  12% { opacity: 1; }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.72);
+  }
   100% {
     left: var(--to-x, 50%);
     top: var(--to-y, 62%);
-    transform: translate(-50%, -50%) scale(0.5);
-    opacity: 0.15;
+    transform: translate(-50%, -50%) scale(0.55);
+    opacity: 1;
   }
 }
 
@@ -1466,7 +1535,7 @@ h1 {
 }
 
 @keyframes juice-pour {
-  from { transform: translateX(-50%) scaleY(0.2); opacity: 0.4; }
+  from { transform: translateX(-50%) scaleY(0.45); opacity: 0.75; }
   to { transform: translateX(-50%) scaleY(1); opacity: 1; }
 }
 
@@ -1505,7 +1574,11 @@ h1 {
   .spout-cup { width: 132px; }
   .cup-wrap { width: 62px; height: 68px; }
   .spout-art { width: 78px; height: 40px; margin-bottom: 1px; transform: translate(4px, 0); }
-  .juice-stream { top: 30px; left: 60%; width: 16px; height: 28px; }
+  .juice-stream { top: 22px; left: 61%; width: 13px; height: 54px; }
+  .juice-stream-flow { top: 21px; left: 61%; width: 12px; height: 56px; transform-origin: top center; }
+  .juice-station.drink-pickup .cup-wrap { transform: translate(-38px, -11px) rotate(-1deg) scale(0.62); }
+  .juice-station.drink-drink .cup-wrap { transform: translate(-40px, -33px) rotate(-40deg) scale(0.7); }
+  .juice-station.drink-satisfied .cup-wrap { transform: translate(-52px, -21px) rotate(0deg) scale(0.56); }
   .home-stage { padding-bottom: 56px; }
   .home-juicer { height: min(30dvh, 196px); }
   .home-child { height: min(28dvh, 180px); }
