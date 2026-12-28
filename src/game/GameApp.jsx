@@ -1824,6 +1824,7 @@ function PlayScreen({
           <img className="spout-art" src={spoutUrl} alt="" draggable="false" />
           {juicePhase === 'pour' && (
             <>
+              <span className="juice-mouth" />
               <span className="juice-stream-flow" />
               <img className="juice-stream" src={juicePourUrl} alt="" draggable="false" />
             </>
