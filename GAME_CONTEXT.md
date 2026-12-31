@@ -79,7 +79,7 @@ These are observed problems or unverified visuals. They are not game rules.
 - Spout, stream, and glass share a center anchor. A browser pass measured a 0px center delta on 430×900, 430×700, and 390×700. A person should still watch a pour.
 - Drink pickup, sip, satisfied hold, and return were watched on those three sizes. Hand alignment on the short screens is tighter and still needs a person to watch the motion.
 - Bomb and pistol drag previews, the 3×3 blast, and the same-kind highlight were watched. A person should still confirm the explosion and shot feel.
-- Pickup on the tall screen puts the full glass in the child's hands. Short-screen pickup is tighter: the glass sits in front of the reaching hands and still needs a person to watch the motion.
+- Fruit board, drink sip, and trophy room were recaptured after the half-cut orange and gripping-hand update. A person should still approve the drawings and watch the drink motion on a short screen.
 
 ## Retired, not bugs
 
@@ -88,6 +88,7 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Recent changes
 
+3a43737 Refresh GAME_CONTEXT.md after the animation audit commit.
 9afe6d7 Record animation audit and ChatGPT-facing spec details.
 9fb64ac Record confirmed rules and finish coconut, drink, and debug work
 769fea9 Auto-release medkits and change juice and item rules
@@ -95,7 +96,6 @@ These are observed problems or unverified visuals. They are not game rules.
 7312b9e Pour juice from the spout mouth into the glass
 c15bf06 Join the juice pour from the spout opening into the glass
 fc846fd Face the child toward the cup and drink from that glass
-deadea4 Polish home save flow, fruit cells, juice cups, and medkit
 
 ## Test coverage
 
@@ -123,6 +123,8 @@ None held open. Older prompt wording that disagrees with the confirmed drink, me
 - Tuned the drink handoff so the full glass is lifted, drained at the mouth, and returned empty. An awarded item flies in after the glass is back on the table.
 - Moved the short-screen satisfied glass onto the child's hands at 430×700 and 390×700.
 - Recorded the watched animation audit in TEST_PLAN.md. Older drink, medkit, and item-cost wording stays in GAME_SPEC.md as superseded.
+- Redrew the orange as a half cut, clarified the apple silhouette, and updated kitchen decorations to that orange art.
+- Pickup, sip, satisfied hold, and return now show the child's hands gripping the glass, with the sip juice lower than the full pickup glass.
 
 ## 2026-12-31
 
@@ -133,4 +135,3 @@ None held open. Older prompt wording that disagrees with the confirmed drink, me
 
 ## Earlier on this branch
 
-- Kitchen restyle, fruit cells, drink cycle, trophy room, test mode, pistol and medkit, and endless moves.

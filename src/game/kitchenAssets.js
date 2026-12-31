@@ -20,6 +20,7 @@ import childLeanRightUrl from './assets/kitchen/child-lean-right.png';
 import childPickupUrl from './assets/kitchen/child-pickup.png';
 import childDrinkUrl from './assets/kitchen/child-drink.png';
 import childSatisfiedUrl from './assets/kitchen/child-satisfied.png';
+import childReturnUrl from './assets/kitchen/child-return.png';
 import appleUrl from './assets/kitchen/fruit-apple.png';
 import bananaUrl from './assets/kitchen/fruit-banana.png';
 import kiwiUrl from './assets/kitchen/fruit-kiwi.png';
@@ -73,6 +74,7 @@ export const CHILD_ART = {
   pickup: childPickupUrl,
   drink: childDrinkUrl,
   satisfied: childSatisfiedUrl,
+  returnHold: childReturnUrl,
   happy: childHappyUrl,
 };
 

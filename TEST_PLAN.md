@@ -14,6 +14,8 @@ Watch the running game. Do not mark a check passed from code alone.
 - Home buttons, both new-game confirms, continue, and trophy room.
 - New endless board shows apple, banana, kiwi, and blueberry. Grapes appear after the early set.
 - Coconut art and cream cell appear when coconut is on the board. An older peach save continues as coconut.
+- Test-mode board shows a half-cut orange, a round apple with stem and leaf, and a brown coconut with white flesh. Trophy-room decorations use the same half-cut orange.
+- Drink pickup shows the hands gripping a full glass. The sip shows the same glass at the mouth with a lower liquid level.
 - Selected fruit stroke, ice overlay, and juice fill against capacity 200.
 - Pour leaves the spout and enters the glass, with the spout over the glass center.
 - Drink pickup, sip, and return use the same large glass. A finished drink shows +5000. An item flies in only when one is awarded.

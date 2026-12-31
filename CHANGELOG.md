@@ -10,6 +10,8 @@
 - Tuned the drink handoff so the full glass is lifted, drained at the mouth, and returned empty. An awarded item flies in after the glass is back on the table.
 - Moved the short-screen satisfied glass onto the child's hands at 430×700 and 390×700.
 - Recorded the watched animation audit in TEST_PLAN.md. Older drink, medkit, and item-cost wording stays in GAME_SPEC.md as superseded.
+- Redrew the orange as a half cut, clarified the apple silhouette, and updated kitchen decorations to that orange art.
+- Pickup, sip, satisfied hold, and return now show the child's hands gripping the glass, with the sip juice lower than the full pickup glass.
 
 ## 2026-12-31
 

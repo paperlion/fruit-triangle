@@ -451,13 +451,13 @@ export default function GameApp() {
         await waitDrink(DRINK_PICKUP_MS);
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         setDrinkPhase('drink');
-        setJuiceFill(juiceCapacity());
-        juiceFillRef.current = juiceCapacity();
-        await waitDrink(70);
+        const sipped = Math.max(24, Math.round(juiceCapacity() * 0.38));
+        setJuiceFill(sipped);
+        juiceFillRef.current = sipped;
+        await waitDrink(DRINK_SIP_MS);
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         setJuiceFill(0);
         juiceFillRef.current = 0;
-        await waitDrink(DRINK_SIP_MS);
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         setDrinkPhase('satisfied');
         const claimed = claimJuiceReward(sessionRef.current, Math.random);
@@ -1416,7 +1416,7 @@ function mascotSrc(mood, blink, pose, drinkPhase) {
   if (drinkPhase === 'pickup') return CHILD_ART.pickup;
   if (drinkPhase === 'drink') return CHILD_ART.drink;
   if (drinkPhase === 'satisfied') return CHILD_ART.satisfied;
-  if (drinkPhase === 'return') return CHILD_ART.pickup;
+  if (drinkPhase === 'return') return CHILD_ART.returnHold;
   if (pose === 'lean') return CHILD_ART.leanRight;
   if (pose === 'standLeft') return blink ? CHILD_ART.standLeft : CHILD_ART.standLeft;
   if (mood === 'smile') return CHILD_ART.smile;
