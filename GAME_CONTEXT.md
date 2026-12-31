@@ -88,6 +88,7 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Recent changes
 
+9afe6d7 Record animation audit and ChatGPT-facing spec details.
 9fb64ac Record confirmed rules and finish coconut, drink, and debug work
 769fea9 Auto-release medkits and change juice and item rules
 8fc00f5 Set juice cup capacity to 200 cleared fruits
@@ -95,7 +96,6 @@ These are observed problems or unverified visuals. They are not game rules.
 c15bf06 Join the juice pour from the spout opening into the glass
 fc846fd Face the child toward the cup and drink from that glass
 deadea4 Polish home save flow, fruit cells, juice cups, and medkit
-17fc045 Unify the play juicer and clean kitchen visuals
 
 ## Test coverage
 
