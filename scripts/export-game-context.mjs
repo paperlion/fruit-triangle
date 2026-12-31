@@ -20,8 +20,12 @@ try {
 }
 
 const fruitLines = EndlessModeConfig.fruitUnlockOrder.map((kind, index) => {
-  const level = EndlessModeConfig.levels.find((row) => row.kinds === index + 1);
-  return `- ${kind} (${FRUIT_LABEL[kind]}): unlocks when the level first uses ${index + 1} kinds${level ? `, level ${level.level} at ${level.minClears} clears` : ''}. New kinds enter only through later refills.`;
+  const needed = index + 1;
+  const level = EndlessModeConfig.levels.find((row) => row.kinds === needed);
+  if (!level || level.level === 1) {
+    return `- ${kind} (${FRUIT_LABEL[kind]}): on the board from level 1.`;
+  }
+  return `- ${kind} (${FRUIT_LABEL[kind]}): unlocks at level ${level.level}, after ${level.minClears} triangle clears. The unlock clear still refills with the previous kinds, so the first ${kind} appears on a later refill.`;
 }).join('\n');
 
 const trophyLines = TROPHY_TIERS.map((tier) => `- ${tier.label}: ${tier.unlock}`).join('\n');
@@ -65,7 +69,8 @@ ${fruitLines}
 - Bomb: fuse when armed, drag follower, 3x3 range, explosion, then settle.
 - Pistol: crosshair, same-kind highlight, shot animation, then settle.
 - Medkit: heal wash, +${EndlessModeConfig.medkitMoveGain}步, fruit refresh.
-- Drink: notice, pickup of the same glass, sip, satisfied, return.
+- Drink: notice, pickup of the same full glass, sip, satisfied hold of the empty glass, return, then an awarded item flies after the glass is back.
+- Animation audit belongs in TEST_PLAN.md. A watched pass is not a substitute for a human look at coconut art, hand alignment, and pour feel.
 
 ## Juice and trophies
 

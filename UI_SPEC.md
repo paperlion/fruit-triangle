@@ -7,7 +7,7 @@ Confirmed presentation rules. Bugs and unverified visuals belong in `KNOWN_ISSUE
 - The game is a warm cartoon fruit-juice kitchen for a phone portrait screen. Large type, large fruit, large buttons, and high contrast.
 - Home, play, and the trophy room share the kitchen scene, palette, and the same child.
 - Play layout, top to bottom: score and remaining moves, the 10×10 board, four item buttons, juice spout, glass cup, and the child beside the cup.
-- The board stays the visual priority. Fruit sits fully inside its own cell. Each fruit has a low-saturation cell color: apple light pink, banana light yellow, blueberry light blue, kiwi light green, orange light orange, grape light purple `#e6d8f0`, coconut light cream.
+- The board stays the visual priority. Fruit sits fully inside its own cell. Each fruit has a low-saturation cell color: apple light pink, banana light yellow, blueberry light blue, kiwi light green, orange light orange, grape light purple `#e6d8f0`, coconut light cream `#f3ead8`. The coconut label is 椰子.
 - Selected fruit uses a dark or gold stroke that does not replace the cell color. Ice is a separate overlay.
 - The spout, juice stream, and glass share one horizontal anchor at the glass center.
 - After a clear, fruit gathers, the juicer runs, juice pours from the spout into the glass, and the cup level follows cleared fruit / 200. The cup shows no progress number.
