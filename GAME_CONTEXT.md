@@ -88,6 +88,7 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Recent changes
 
+7f8c9da Redraw half-cut oranges and grip the drink glass.
 3a43737 Refresh GAME_CONTEXT.md after the animation audit commit.
 9afe6d7 Record animation audit and ChatGPT-facing spec details.
 9fb64ac Record confirmed rules and finish coconut, drink, and debug work
@@ -95,7 +96,6 @@ These are observed problems or unverified visuals. They are not game rules.
 8fc00f5 Set juice cup capacity to 200 cleared fruits
 7312b9e Pour juice from the spout mouth into the glass
 c15bf06 Join the juice pour from the spout opening into the glass
-fc846fd Face the child toward the cup and drink from that glass
 
 ## Test coverage
 
