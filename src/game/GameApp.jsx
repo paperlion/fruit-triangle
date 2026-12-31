@@ -204,6 +204,7 @@ export default function GameApp() {
   const skipItemClick = useRef(false);
   const detonateRef = useRef(null);
   const shootRef = useRef(null);
+  const debugHoldSave = useRef(false);
   sessionRef.current = session;
   busyRef.current = busy;
   bombModeRef.current = bombMode;
@@ -395,7 +396,7 @@ export default function GameApp() {
   }
 
   function rememberScore(nextSession) {
-    if (!nextSession || nextSession.mode === 'test') return nextSession;
+    if (!nextSession || nextSession.mode === 'test' || debugHoldSave.current) return nextSession;
     const result = awardSessionTrophies(nextSession);
     const marked = { ...nextSession, awardedTrophies: result.awardedTrophies };
     setRecords(result.records);
@@ -450,6 +451,10 @@ export default function GameApp() {
         await waitDrink(DRINK_PICKUP_MS);
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         setDrinkPhase('drink');
+        setJuiceFill(juiceCapacity());
+        juiceFillRef.current = juiceCapacity();
+        await waitDrink(70);
+        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         setJuiceFill(0);
         juiceFillRef.current = 0;
         await waitDrink(DRINK_SIP_MS);
@@ -466,16 +471,19 @@ export default function GameApp() {
             reactMascot('excited', 900);
           }
         }
-        await waitDrink(220);
-        if (drinkRun.current !== drinkId || runRef.current !== runId) return;
-        if (claimed.claimed && claimed.item) {
-          setDropFly({ id: nextOverlayId(), item: claimed.item, ...itemFlyPath(claimed.item) });
-        }
-        await waitDrink(DRINK_SATISFIED_MS - 220);
+        await waitDrink(DRINK_SATISFIED_MS);
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         setDrinkPhase('return');
-        await waitDrink(Math.max(DRINK_RETURN_MS, FLY_MS - (DRINK_SATISFIED_MS - 220)));
+        await waitDrink(DRINK_RETURN_MS);
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        setDrinkPhase('idle');
+        setCupReplacing(false);
+        syncJuice(sessionRef.current);
+        if (claimed.claimed && claimed.item) {
+          setDropFly({ id: nextOverlayId(), item: claimed.item, ...itemFlyPath(claimed.item) });
+          await waitDrink(FLY_MS);
+          if (drinkRun.current !== drinkId || runRef.current !== runId) return;
+        }
         setDropFly(null);
         setHeldReward(null);
       }
@@ -539,8 +547,8 @@ export default function GameApp() {
   function finishIfOver(nextSession) {
     if (!nextSession?.gameOver) return false;
     const marked = rememberScore(nextSession);
-    writeRecords(marked);
-    clearSave();
+    if (!debugHoldSave.current) writeRecords(marked);
+    if (!debugHoldSave.current) clearSave();
     setRecords(loadRecords());
     showBoard(marked);
     setMascotMood('comfort');
@@ -675,6 +683,7 @@ export default function GameApp() {
     setJuicePhase('idle');
     setCupReplacing(false);
     setDrinkPhase('idle');
+    debugHoldSave.current = false;
     drinkBusy.current = false;
     drinkRun.current += 1;
     clearTimeout(drinkTimer.current);
@@ -1234,9 +1243,38 @@ export default function GameApp() {
 
   function handleSaveAndExit() {
     const current = sessionRef.current;
-    if (current?.mode === 'endless' && !current.gameOver) writeSave(cloneSession(current));
+    if (!debugHoldSave.current && current?.mode === 'endless' && !current.gameOver) {
+      writeSave(cloneSession(current));
+    }
     setSaveAvailable(hasSave());
     goMenu();
+  }
+
+  function applyDebug(action) {
+    const current = sessionRef.current;
+    if (!IS_DEV || !current || busyRef.current || actionLock.current) return;
+    debugHoldSave.current = true;
+    let next = current;
+    if (action === 'juice') next = { ...current, juice: Math.max(0, EndlessModeConfig.juiceCapacity - 1), pendingJuiceRewards: 0 };
+    if (action === 'drink') next = { ...current, juice: 0, pendingJuiceRewards: Math.max(1, current.pendingJuiceRewards || 0) };
+    if (action === 'moves') next = { ...current, moves: 1 };
+    if (action === 'medkit') next = { ...current, items: addItem(current.items, 'medkit').items };
+    if (action === 'bomb') next = { ...current, items: addItem(current.items, 'bomb').items };
+    if (action === 'pistol') next = { ...current, items: addItem(current.items, 'pistol').items };
+    if (action === 'score') next = { ...current, score: (Number(current.score) || 0) + 100000 };
+    if (action === 'coconut') {
+      const fruits = current.fruits.map((row) => row.slice());
+      fruits[0][0] = 'coconut';
+      next = { ...current, fruits, kinds: EndlessModeConfig.fruitUnlockOrder.slice() };
+    }
+    sessionRef.current = next;
+    setSession(next);
+    setPieces(piecesFromGrid(next.fruits));
+    syncJuice(next);
+    if (action === 'drink' && next.mode !== 'test') {
+      setDebugOpen(false);
+      runDrinkCycle(runRef.current);
+    }
   }
 
   detonateRef.current = detonateBomb;
@@ -1256,6 +1294,11 @@ export default function GameApp() {
     avgScore: session.stats?.triangleClears
       ? ((session.stats.triangleScore || 0) / session.stats.triangleClears).toFixed(1)
       : '0',
+    juice: session.juice || 0,
+    pending: session.pendingJuiceRewards || 0,
+    moves: session.moves,
+    score: session.score,
+    held: debugHoldSave.current,
   } : null;
 
   return (
@@ -1343,6 +1386,8 @@ export default function GameApp() {
             onGiveItem={giveItem}
             onToggleEdit={() => setTestEditing((value) => !value)}
             onToggleDebug={() => setDebugOpen((value) => !value)}
+            onDebugAction={applyDebug}
+            debugTools={IS_DEV}
           />
         )}
         {screen === 'over' && session && (
@@ -1576,6 +1621,8 @@ function PlayScreen({
   onGiveItem,
   onToggleEdit,
   onToggleDebug,
+  onDebugAction,
+  debugTools,
 }) {
   const rows = session.mask.length;
   const cols = session.mask[0].length;
@@ -1597,7 +1644,12 @@ function PlayScreen({
     <section className={`play-panel kitchen-play${testing ? ' testing' : ''}`}>
       <div className="juicer-machine">
       <header className="juice-hud">
-        <button type="button" className="btn small pause-btn" onClick={onOpenSettings}>暂停</button>
+        <div className="hud-tools">
+          <button type="button" className="btn small pause-btn" onClick={onOpenSettings}>暂停</button>
+          {debugTools && (
+            <button type="button" className="btn small debug-btn" onClick={onToggleDebug}>调试</button>
+          )}
+        </div>
         <div className="hud-score" aria-live="polite">
           <span>得分</span>
           <strong>{formatGrouped(session.score)}</strong>
@@ -1659,7 +1711,7 @@ function PlayScreen({
             return (
               <div
                 key={piece.id}
-                className={`fruit-piece fruit-${piece.fruit}${selected ? ' selected' : ''}${slicing ? ' slicing' : ''}${blasting ? ' blasting' : ''}${hitting ? ' shot' : ''}${refreshing ? ' refreshing' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}${pulled ? ' gathering' : ''}`}
+                className={`fruit-piece fruit-${piece.fruit}${selected ? ' selected' : ''}${rangeKeys.has(key) ? ' blast-range' : ''}${pistolKeys.has(key) ? ' pistol-range' : ''}${slicing ? ' slicing' : ''}${blasting ? ' blasting' : ''}${hitting ? ' shot' : ''}${refreshing ? ' refreshing' : ''}${falling ? ' moving' : ''}${phase === 'shuffle' ? ' shuffling' : ''}${pulled ? ' gathering' : ''}`}
                 data-fruit={piece.fruit}
                 style={{
                   '--x': piece.x,
@@ -1903,6 +1955,21 @@ function PlayScreen({
           <span>平均消除 {debugStats.avgClear}</span>
           <span>平均得分 {debugStats.avgScore}</span>
           <span>水果 {Object.entries(debugStats.fruit).map(([kind, count]) => `${FRUIT_LABEL[kind] || kind}:${count}`).join(' ')}</span>
+          <span>果汁 {debugStats.juice} / {juiceCapacity()}，待喝 {debugStats.pending}</span>
+          <span>步数 {debugStats.moves}，得分 {debugStats.score}</span>
+          {debugStats.held && <span>调试改动不会写入玩家存档。</span>}
+          {debugTools && (
+            <div className="debug-actions">
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('juice')}>果汁差1</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('drink')}>喝一杯</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('moves')}>步数设为1</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('medkit')}>加医疗箱</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('bomb')}>加炸弹</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('pistol')}>加手枪</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('score')}>加10万分</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('coconut')}>放一颗椰子</button>
+            </div>
+          )}
           {IS_DEV && (
             <button type="button" className="btn small" onClick={onToggleDebug}>关闭调试</button>
           )}
@@ -1924,9 +1991,6 @@ function PlayScreen({
                 ))}
               </select>
             </label>
-            {IS_DEV && (
-              <button type="button" className="tool-btn" onClick={onToggleDebug}>调试</button>
-            )}
           </div>
           <div className="test-row">
             {FRUIT_TYPES.map((fruit) => (
@@ -1956,10 +2020,10 @@ function PlayScreen({
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card">
             <h2>暂停</h2>
-            <p>{testing ? '测试棋盘不会写入无尽模式的存档。' : '保存当前得分和棋盘后返回主菜单。'}</p>
+            <p>{testing ? '测试棋盘不会写入无尽模式的存档。' : debugStats?.held ? '调试改动不会写入玩家存档。' : '保存当前得分和棋盘后返回主菜单。'}</p>
             <div className="menu-actions">
               {!testing && (
-                <button type="button" className="btn primary" onClick={onSaveAndExit}>保存并退出</button>
+                <button type="button" className="btn primary" onClick={onSaveAndExit}>{debugStats?.held ? '返回主菜单' : '保存并退出'}</button>
               )}
               <button type="button" className="btn ghost" onClick={testing ? onBackMenu : onCloseSettings}>
                 {testing ? '返回主菜单' : '继续游戏'}

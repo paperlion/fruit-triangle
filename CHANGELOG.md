@@ -1,0 +1,22 @@
+# Changelog
+
+## Unreleased
+
+- Recorded the current rules in AGENTS.md, GAME_SPEC.md, UI_SPEC.md, and TEST_PLAN.md.
+- Added `npm run export_game_context` and `npm run run_all_tests`.
+- Renamed the seventh fruit from peach to coconut, with coconut art and save migration from older peach saves.
+- Aligned the spout, juice stream, and glass on one center anchor.
+- Expanded the development debug panel. Debug changes do not write the player save.
+- Tuned the drink handoff so the full glass is lifted, drained at the mouth, and returned empty. An awarded item flies in after the glass is back on the table.
+- Moved the short-screen satisfied glass onto the child's hands at 430×700 and 390×700.
+
+## 2026-12-31
+
+- Medkit auto-releases when moves hit zero and restores 10 moves.
+- A finished drink adds 5000 score and awards an item 50% of the time.
+- Bomb and pistol cost no move.
+- Juice capacity is 200.
+
+## Earlier on this branch
+
+- Kitchen restyle, fruit cells, drink cycle, trophy room, test mode, pistol and medkit, and endless moves.

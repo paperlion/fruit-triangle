@@ -38,7 +38,7 @@ export const EndlessModeConfig = {
   medkitAnimationMs: 720,
   maxRefreshAttempts: 24,
   levelInterval: 20,
-  fruitUnlockOrder: ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'peach'],
+  fruitUnlockOrder: ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'coconut'],
   levels: [
     { level: 1, minClears: 0, kinds: 4, iceTarget: 0 },
     { level: 2, minClears: 20, kinds: 5, iceTarget: 2 },

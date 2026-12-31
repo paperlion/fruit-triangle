@@ -1,0 +1,82 @@
+# Game spec
+
+Confirmed rules for the current game. Implementation status and open questions are separate. A bug is not a rule.
+
+## Confirmed rules
+
+### Board and clear
+
+- The board is 10×10.
+- The player taps three unfrozen fruits of the same kind. They must form an isosceles right triangle. The right angle may sit on any of the three, and the legs may follow a row, column, or diagonal.
+- A successful clear removes fruit whose grid points lie inside or on the triangle. Fruit of other kinds inside the triangle still clear if they are not frozen.
+- Frozen fruit is not cleared. Its ice takes the existing hit.
+- Score is cleared count × 10 × integer side length × 2 when the triangle is diagonal.
+
+### Moves and difficulty
+
+- Endless mode starts with 30 moves.
+- A successful triangle clear costs 1 move. Refunds: 3–14 clears refund 0, 15–24 refund 1, 25–39 refund 2, 40 or more refund 3.
+- Ordinary refunds do not raise moves above 30. A medkit may raise moves above 30, and a later ordinary refund does not clamp that surplus back to 30.
+- Difficulty follows successful triangle clears, not score. Fruit kinds start at 4 and rise to 7. A newly unlocked kind enters only through later refills.
+- Unlock order: apple, banana, kiwi, blueberry, grape, orange, coconut.
+- Grapes unlock at level 2, after 20 triangle clears. The unlock clear still refills with the previous kinds, so the first grapes appear on a later refill.
+- Ice targets rise with level. Ice is a single layer and does not immediately refreeze a cell that was just thawed.
+- If the board has no legal triangle, bomb, pistol, or medkit may rescue. If none can be used, auto-shuffle costs 3 moves. If that cost cannot be paid, the run ends.
+
+### Items
+
+- The bar is magnifier, bomb, pistol, medkit. Counts have no cap. A count of 0 stays visible and cannot be used.
+- Magnifier highlights the highest-scoring legal triangle, does not clear, and costs no move.
+- Bomb clears the target cell and the surrounding 3×3, including ice and frozen fruit. Score is 10 per cleared fruit. It costs no move, gives no refund, and does not roll a triangle drop.
+- Pistol clears every fruit of the aimed kind, including frozen fruit and its ice. Score is 10 per cleared fruit. It costs no move, gives no refund, and does not roll a triangle drop.
+- Medkit costs no move. It adds 10 moves, refreshes fruit from the kinds allowed by the current level, keeps ice and score, and does not grant a normal clear reward.
+- When moves hit zero and a medkit remains, the medkit releases on its own. The player does not need to tap it. If no medkit remains, the run ends.
+- A successful triangle clear rolls one mutually exclusive drop from the cleared-count table. Pity grants one item after 20 successful triangle clears with no item.
+
+### Juice
+
+- Capacity is 200. Each actually cleared fruit adds 1. Triangle, bomb, and pistol clears count. Magnifier, medkit refresh, and auto-shuffle do not.
+- Overflow carries to the next cup.
+- A finished drink adds 5000 score, whether or not an item drops.
+- A finished drink awards an item 50% of the time. The other 50% awards nothing.
+- When an item is awarded, the weights are magnifier 50%, bomb 25%, pistol 20%, medkit 5%.
+- Triangle-clear drops stay separate from drink rewards.
+
+### Trophies and saves
+
+- Bronze unlocks at 100,000 in one game, silver at 1,000,000, gold at 10,000,000.
+- Each tier is awarded at most once per game. Totals accumulate. Reload or re-entry does not award the same game twice.
+- Saves keep the run, juice, pending drink rewards, items, and trophies. Continue does not grant the same cup reward again.
+- An older save above capacity turns each full cup into a pending reward and keeps the leftover juice.
+- An older save that still says peach restores as coconut.
+
+### Test mode and debug
+
+- Test mode is opened from home 设置, then 测试模式. Test boards are not written to the endless save.
+- The debug panel is available only in a development build. Its changes stay in the current session and do not write the player save or trophy records.
+
+## Superseded wording
+
+These older prompt lines are not current rules:
+
+- Juice capacity 1000, or 100.
+- A finished cup always grants one item.
+- Drink rewards listed only as magnifier 50%, bomb 25%, pistol 20%, medkit 5%, with no 50% miss and no 5000 score.
+- “200 clears grants 1 item” as the drink rule. The confirmed rule is capacity 200, plus 5000 score, plus a 50% item chance.
+- Medkit adds 5 moves.
+- A moves-exhausted prompt that waits for the player to tap the medkit.
+- Bomb or pistol costs 1 move, or cannot be used at 0 moves because of that cost.
+- The seventh fruit is peach, watermelon, or lemon.
+- Shuffle is a player item.
+- Juice is visual only and does not change score.
+
+## Implementation status
+
+- The confirmed rules above are implemented in config, save restore, and the play UI.
+- Coconut art, the coconut label, and peach save migration are part of this revision.
+- The debug panel can set juice, queue a drink, set moves to 1, add items, add score, and place one coconut. Those actions do not write the player save.
+
+## Open questions
+
+- None held open after the later confirmed drink, medkit, and item-cost rules.
+- Visual approval of coconut art, spout alignment, and drink animation still needs a human look. That is a check, not an open rule conflict.

@@ -135,3 +135,18 @@ test('older saves above the cup capacity keep overflow and queue full cups', () 
   assert.equal(exact.juice, 0);
   assert.equal(exact.pendingJuiceRewards, 1);
 });
+
+test('an older save that still says peach restores as coconut', () => {
+  globalThis.localStorage = memoryStorage();
+  const legacy = sampleSession(800);
+  legacy.fruits = legacy.fruits.map((row) => row.slice());
+  legacy.fruits[0][0] = 'peach';
+  legacy.kinds = ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'peach'];
+  localStorage.setItem('fruit-triangle-save-v5', JSON.stringify(legacy));
+  const loaded = loadSave();
+  assert.equal(loaded.fruits[0][0], 'coconut');
+  assert.deepEqual(loaded.kinds, ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'coconut']);
+  const restored = sessionFromSave(loaded);
+  assert.equal(restored.fruits[0][0], 'coconut');
+  assert.equal(restored.fruits.flat().includes('peach'), false);
+});

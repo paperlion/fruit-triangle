@@ -1,0 +1,26 @@
+# Test plan
+
+## Automated
+
+- `npm test` covers triangle rules, board rules, items, endless moves, juice, saves, trophies, medkit auto-release, drink score and 50% item chance, free bomb and pistol, and peach-to-coconut save migration.
+- `npm run simulate` plays endless games.
+- `npm run build` builds the production bundle.
+- `npm run run_all_tests` runs test, simulate, build, and `export_game_context`.
+
+## Browser checks
+
+Watch the running game. Do not mark a check passed from code alone.
+
+- Home buttons, both new-game confirms, continue, and trophy room.
+- New endless board shows apple, banana, kiwi, and blueberry. Grapes appear after the early set.
+- Coconut art and cream cell appear when coconut is on the board. An older peach save continues as coconut.
+- Selected fruit stroke, ice overlay, and juice fill against capacity 200.
+- Pour leaves the spout and enters the glass, with the spout over the glass center.
+- Drink pickup, sip, and return use the same large glass. A finished drink shows +5000. An item flies in only when one is awarded.
+- Medkit auto-release at 0 moves ends with restored moves and a lower medkit count.
+- Bomb and pistol leave moves unchanged. Drag shows the item following the pointer, bomb range, and pistol same-kind highlight. Explosion and shot animations play before settle.
+- Dev debug panel can set up juice, drink, moves, items, score, and coconut without changing the stored endless save.
+
+## Not automated
+
+Animation timing, hand alignment, and spout alignment need a watched browser check.

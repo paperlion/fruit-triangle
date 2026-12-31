@@ -15,6 +15,20 @@ const SAVE_KEY = 'fruit-triangle-save-v5';
 const RECORD_KEY = 'fruit-triangle-records-v1';
 const FRUIT_SET = new Set(FRUIT_TYPES);
 
+export function migrateFruitName(name) {
+  return name === 'peach' ? 'coconut' : name;
+}
+
+export function migrateFruitGrid(fruits) {
+  if (!Array.isArray(fruits)) return fruits;
+  return fruits.map((row) => (Array.isArray(row) ? row.map(migrateFruitName) : row));
+}
+
+export function migrateKinds(kinds) {
+  if (!Array.isArray(kinds)) return kinds;
+  return kinds.map(migrateFruitName);
+}
+
 function isFullBoard(mask, fruits, ice) {
   const size = EndlessModeConfig.boardSize;
   if (!Array.isArray(mask) || mask.length !== size) return false;
@@ -94,8 +108,13 @@ export function loadSave() {
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (!data || data.mode !== 'endless' || data.gameOver) return null;
-    if (!isFullBoard(data.mask, data.fruits, data.ice)) return null;
-    return data;
+    const migrated = {
+      ...data,
+      fruits: migrateFruitGrid(data.fruits),
+      kinds: migrateKinds(data.kinds),
+    };
+    if (!isFullBoard(migrated.mask, migrated.fruits, migrated.ice)) return null;
+    return migrated;
   } catch {
     return null;
   }
@@ -138,10 +157,15 @@ export function writeSave(session) {
 }
 
 export function sessionFromSave(save, { releaseMedkit = true } = {}) {
+  const migrated = {
+    ...save,
+    fruits: migrateFruitGrid(save.fruits),
+    kinds: migrateKinds(save.kinds),
+  };
   const session = {
     ...cloneSession({
-      ...save,
-      kinds: save.kinds || kindsForLevel(save.level || 1),
+      ...migrated,
+      kinds: migrated.kinds || kindsForLevel(migrated.level || 1),
       stats: save.stats || emptyStats(),
       items: normalizeItems(save.items),
       awardedTrophies: normalizeAwarded(save.awardedTrophies),
