@@ -31,14 +31,10 @@ function choose(strategy, triangles, rng) {
 
 function rescue(session, rng) {
   if (hasValidTriangle(session.mask, session.fruits, session.ice)) return session;
-  if (session.movesExhausted && itemCount(session.items, 'medkit') > 0) {
-    const healed = applyMedkit(session, rng);
-    if (healed.ok) return healed.session;
-  }
-  if (itemCount(session.items, 'bomb') > 0 && session.moves >= 1) {
+  if (itemCount(session.items, 'bomb') > 0) {
     return claimAllJuiceRewards(applyBombUse(session, { x: 4, y: 4 }, rng).session, rng).session;
   }
-  if (itemCount(session.items, 'pistol') > 0 && session.moves >= 1) {
+  if (itemCount(session.items, 'pistol') > 0) {
     return claimAllJuiceRewards(applyPistolUse(session, { x: 0, y: 0 }, rng).session, rng).session;
   }
   if (itemCount(session.items, 'medkit') > 0) {

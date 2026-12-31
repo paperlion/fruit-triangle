@@ -13,8 +13,8 @@ export const EndlessModeConfig = {
   ],
   items: {
     magnifier: { start: 3, moveCost: 0 },
-    bomb: { start: 1, moveCost: 1 },
-    pistol: { start: 1, moveCost: 1 },
+    bomb: { start: 1, moveCost: 0 },
+    pistol: { start: 1, moveCost: 0 },
     medkit: { start: 0, moveCost: 0 },
   },
   dropBands: [
@@ -32,6 +32,8 @@ export const EndlessModeConfig = {
   juiceCapacity: 200,
   juicePerFruit: 1,
   juiceRewardWeights: { magnifier: 0.50, bomb: 0.25, pistol: 0.20, medkit: 0.05 },
+  juiceItemChance: 0.5,
+  juiceDrinkScore: 5000,
   medkitExceedsMoveCap: true,
   medkitAnimationMs: 720,
   maxRefreshAttempts: 24,

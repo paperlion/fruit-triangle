@@ -2,6 +2,7 @@ import { EndlessModeConfig, kindsForLevel } from './EndlessModeConfig.js';
 import { FRUIT_TYPES } from './board.js';
 import { cloneSession, emptyStats } from './endless.js';
 import { normalizeItems } from './items.js';
+import { autoReleaseMedkit, endGame } from './endless.js';
 import { settleJuice } from './juice.js';
 import {
   applyTrophyAwards,
@@ -136,8 +137,8 @@ export function writeSave(session) {
   return payload;
 }
 
-export function sessionFromSave(save) {
-  return {
+export function sessionFromSave(save, { releaseMedkit = true } = {}) {
+  const session = {
     ...cloneSession({
       ...save,
       kinds: save.kinds || kindsForLevel(save.level || 1),
@@ -148,4 +149,8 @@ export function sessionFromSave(save) {
     }),
     mode: 'endless',
   };
+  if (!releaseMedkit || session.gameOver || session.moves > 0) return session;
+  const released = autoReleaseMedkit(session);
+  if (released.released) return released.session;
+  return endGame(session, 'moves');
 }

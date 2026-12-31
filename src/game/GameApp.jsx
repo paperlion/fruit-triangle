@@ -35,13 +35,13 @@ import {
   rollItemDrop,
   spendItem,
 } from './items.js';
-import { EndlessModeConfig, itemMoveCost } from './EndlessModeConfig.js';
+import { EndlessModeConfig } from './EndlessModeConfig.js';
 import {
   applyDifficulty,
   applyMedkit,
   cloneSession,
   createEndlessSession,
-  endGame,
+  autoReleaseMedkit,
   resolveNoMoves,
   settleMoves,
   spendMagnifier,
@@ -457,14 +457,18 @@ export default function GameApp() {
         setDrinkPhase('satisfied');
         const claimed = claimJuiceReward(sessionRef.current, Math.random);
         if (claimed.claimed) {
-          sessionRef.current = claimed.session;
-          setSession(claimed.session);
-          setHeldReward(claimed.item);
-          reactMascot('excited', 900);
+          const scored = rememberScore(claimed.session);
+          sessionRef.current = scored;
+          setSession(scored);
+          showPopup(`+${EndlessModeConfig.juiceDrinkScore}`, 'gain');
+          if (claimed.item) {
+            setHeldReward(claimed.item);
+            reactMascot('excited', 900);
+          }
         }
         await waitDrink(220);
         if (drinkRun.current !== drinkId || runRef.current !== runId) return;
-        if (claimed.claimed) {
+        if (claimed.claimed && claimed.item) {
           setDropFly({ id: nextOverlayId(), item: claimed.item, ...itemFlyPath(claimed.item) });
         }
         await waitDrink(DRINK_SATISFIED_MS - 220);
@@ -596,8 +600,13 @@ export default function GameApp() {
         setBanner(null);
       }
     }
+    const beforeResolve = next;
     const resolved = resolveNoMoves(next, Math.random);
     next = resolved.session;
+    if (resolved.medkitReleased) {
+      await playMedkitRelease(beforeResolve, next, runId);
+      if (runRef.current !== runId) return null;
+    }
     if (next.noMoves) {
       setBanner({ id: nextOverlayId(), text: 'No Available Moves' });
     } else if (!resolved.session.gameOver) {
@@ -677,11 +686,26 @@ export default function GameApp() {
     if (ready.mode !== 'test') ready = rememberScore(ready);
     lockBoard();
     showBoard(ready);
+    if (ready.mode !== 'test' && ready.moves <= 0) {
+      const beforeRelease = ready;
+      const released = autoReleaseMedkit(ready, Math.random);
+      if (released.released) {
+        await playMedkitRelease(beforeRelease, released.session, runId);
+        if (runRef.current !== runId) return;
+        ready = released.session;
+      }
+    }
     if (ready.mode !== 'test' && (ready.moves <= 0 || !hasValidTriangle(ready.mask, ready.fruits, ready.ice))) {
+      const beforeResolve = ready;
       const resolved = resolveNoMoves(ready, Math.random);
       if (runRef.current !== runId) return;
+      if (resolved.medkitReleased) {
+        await playMedkitRelease(beforeResolve, resolved.session, runId);
+        if (runRef.current !== runId) return;
+      }
       if (finishIfOver(resolved.session)) return;
       showBoard(resolved.session);
+      ready = resolved.session;
       if (resolved.session.noMoves) setBanner({ id: nextOverlayId(), text: 'No Available Moves' });
     }
     unlockBoard();
@@ -757,7 +781,7 @@ export default function GameApp() {
       setSaveAvailable(false);
       return;
     }
-    openSession(sessionFromSave(save));
+    openSession(sessionFromSave(save, { releaseMedkit: false }));
   }
 
   function handleExitGame() {
@@ -795,10 +819,6 @@ export default function GameApp() {
     const added = addItem(current.items, item);
     setSession({ ...current, items: added.items });
     reactMascot('excited');
-  }
-
-  function movesBlockPaidItem(current, type) {
-    return current.mode !== 'test' && current.moves < itemMoveCost(type);
   }
 
   function toggleSelect(x, y) {
@@ -954,6 +974,26 @@ export default function GameApp() {
     }, HINT_MS);
   }
 
+  async function playMedkitRelease(before, after, runId) {
+    lockBoard();
+    setPhase('heal');
+    setHealFx(true);
+    setMoveFloat({ id: nextOverlayId(), text: `+${EndlessModeConfig.medkitMoveGain}步`, nearMoves: true });
+    showBoard({ ...after, fruits: before.fruits, moves: before.moves, items: before.items });
+    await wait(timerRef, Math.round(EndlessModeConfig.medkitAnimationMs / 2));
+    if (runRef.current !== runId) return;
+    setPhase('refresh');
+    setPieces(piecesFromGrid(after.fruits));
+    showBoard({ ...after, fruits: before.fruits });
+    setPhase('refresh');
+    setPieces(piecesFromGrid(after.fruits));
+    await wait(timerRef, Math.round(EndlessModeConfig.medkitAnimationMs / 2));
+    if (runRef.current !== runId) return;
+    setHealFx(false);
+    setMoveFloat(null);
+    showBoard(after);
+  }
+
   async function useMedkit() {
     const current = sessionRef.current;
     if (!current || busyRef.current || actionLock.current || current.gameOver) return;
@@ -1016,10 +1056,6 @@ export default function GameApp() {
     const current = sessionRef.current;
     if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
     if (itemCount(current.items, 'bomb') <= 0) return;
-    if (movesBlockPaidItem(current, 'bomb')) {
-      showPopup('步数不足', 'fail');
-      return;
-    }
     if (bombModeRef.current === 'dragging' || bombModeRef.current === 'exploding') return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
     setSelection([]);
@@ -1042,10 +1078,6 @@ export default function GameApp() {
     const current = sessionRef.current;
     if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
     if (itemCount(current.items, 'pistol') <= 0) return;
-    if (movesBlockPaidItem(current, 'pistol')) {
-      showPopup('步数不足', 'fail');
-      return;
-    }
     if (pistolModeRef.current === 'dragging' || pistolModeRef.current === 'shooting') return;
     if (current.mode === 'test' && testEditing) setTestEditing(false);
     setSelection([]);
@@ -1062,7 +1094,7 @@ export default function GameApp() {
   function onBombPointerDown(event) {
     const current = sessionRef.current;
     if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
-    if (itemCount(current.items, 'bomb') <= 0 || movesBlockPaidItem(current, 'bomb')) return;
+    if (itemCount(current.items, 'bomb') <= 0) return;
     if (bombModeRef.current === 'exploding') return;
     setPistolMode('idle');
     pistolModeRef.current = 'idle';
@@ -1073,7 +1105,7 @@ export default function GameApp() {
   function onPistolPointerDown(event) {
     const current = sessionRef.current;
     if (!current || busyRef.current || actionLock.current || current.gameOver || current.movesExhausted) return;
-    if (itemCount(current.items, 'pistol') <= 0 || movesBlockPaidItem(current, 'pistol')) return;
+    if (itemCount(current.items, 'pistol') <= 0) return;
     if (pistolModeRef.current === 'shooting') return;
     setBombMode('idle');
     bombModeRef.current = 'idle';
@@ -1085,13 +1117,12 @@ export default function GameApp() {
     const current = sessionRef.current;
     if (!current || busyRef.current || actionLock.current) return;
     if (itemCount(current.items, 'bomb') <= 0) return;
-    if (movesBlockPaidItem(current, 'bomb')) return;
     if (!isValidBombCell(current.mask, { x, y })) return;
     const runId = runRef.current;
     const blasted = applyBomb(current.mask, current.fruits, current.ice, { x, y });
     const spent = spendItem(current.items, 'bomb');
     if (!spent.spent) return;
-    const moves = current.mode === 'test' ? current.moves : current.moves - itemMoveCost('bomb');
+    const moves = current.moves;
     lockBoard();
     clearHint();
     clearAimFx();
@@ -1112,7 +1143,7 @@ export default function GameApp() {
         largestClear: Math.max(current.stats.largestClear, blasted.eliminated.length),
         highestSingleScore: Math.max(current.stats.highestSingleScore, blasted.score),
         itemsUsed: { ...current.stats.itemsUsed, bomb: (current.stats.itemsUsed.bomb || 0) + 1 },
-        movesSpent: current.stats.movesSpent + (current.mode === 'test' ? 0 : itemMoveCost('bomb')),
+        movesSpent: current.stats.movesSpent,
       }
       : current.stats;
     const scoredBomb = rememberScore({
@@ -1145,13 +1176,12 @@ export default function GameApp() {
     const current = sessionRef.current;
     if (!current || busyRef.current || actionLock.current) return;
     if (itemCount(current.items, 'pistol') <= 0) return;
-    if (movesBlockPaidItem(current, 'pistol')) return;
     const shotResult = applyPistol(current.mask, current.fruits, current.ice, { x, y });
     if (!shotResult.ok || shotResult.eliminated.length === 0) return;
     const spent = spendItem(current.items, 'pistol');
     if (!spent.spent) return;
     const locked = shotResult.cells.map((cell) => ({ ...cell }));
-    const moves = current.mode === 'test' ? current.moves : current.moves - itemMoveCost('pistol');
+    const moves = current.moves;
     const runId = runRef.current;
     lockBoard();
     clearHint();
@@ -1173,7 +1203,7 @@ export default function GameApp() {
         largestClear: Math.max(current.stats.largestClear, shotResult.eliminated.length),
         highestSingleScore: Math.max(current.stats.highestSingleScore, shotResult.score),
         itemsUsed: { ...current.stats.itemsUsed, pistol: (current.stats.itemsUsed.pistol || 0) + 1 },
-        movesSpent: current.stats.movesSpent + (current.mode === 'test' ? 0 : itemMoveCost('pistol')),
+        movesSpent: current.stats.movesSpent,
       }
       : current.stats;
     const scoredShot = rememberScore({
@@ -1200,12 +1230,6 @@ export default function GameApp() {
     sessionRef.current = next;
     setSession(next);
     await settleAndMaybeShuffle(next, { triangleClear: false });
-  }
-
-  function endFromPrompt() {
-    const current = sessionRef.current;
-    if (!current) return;
-    finishIfOver(endGame(current, 'moves'));
   }
 
   function handleSaveAndExit() {
@@ -1309,8 +1333,6 @@ export default function GameApp() {
             onMedkitClick={onMedkitClick}
             onBombPointerDown={onBombPointerDown}
             onPistolPointerDown={onPistolPointerDown}
-            onUseMedkit={useMedkit}
-            onEndRun={endFromPrompt}
             onOpenSettings={() => setSettingsOpen(true)}
             onCloseSettings={() => setSettingsOpen(false)}
             onSaveAndExit={handleSaveAndExit}
@@ -1544,8 +1566,6 @@ function PlayScreen({
   onMedkitClick,
   onBombPointerDown,
   onPistolPointerDown,
-  onUseMedkit,
-  onEndRun,
   onOpenSettings,
   onCloseSettings,
   onSaveAndExit,
@@ -1571,7 +1591,6 @@ function PlayScreen({
   const exploding = phase === 'explode' || bombMode === 'exploding';
   const shooting = phase === 'shoot' || pistolMode === 'shooting';
   const lowMoves = !testing && session.moves <= EndlessModeConfig.lowMovesWarning;
-  const paidLocked = !testing && session.moves < 1;
   const gathering = phase === 'gather' || phase === 'blend' || phase === 'pour';
 
   return (
@@ -1772,12 +1791,12 @@ function PlayScreen({
         </button>
         <button
           type="button"
-          className={`item-slot filled bomb-slot${shownItems.bomb <= 0 || paidLocked ? ' depleted' : ''}${bombArmed ? ' armed' : ''}${bombDragging ? ' dragging' : ''}`}
+          className={`item-slot filled bomb-slot${shownItems.bomb <= 0 ? ' depleted' : ''}${bombArmed ? ' armed' : ''}${bombDragging ? ' dragging' : ''}`}
           data-slot="1"
           data-item="bomb"
           data-count={shownItems.bomb}
           data-bomb-mode={bombMode}
-          disabled={busy || items.bomb <= 0 || paidLocked || session.movesExhausted}
+          disabled={busy || items.bomb <= 0 || session.movesExhausted}
           aria-label={`${ITEM_LABEL.bomb} x${shownItems.bomb}`}
           onClick={onBombClick}
           onPointerDown={onBombPointerDown}
@@ -1788,12 +1807,12 @@ function PlayScreen({
         </button>
         <button
           type="button"
-          className={`item-slot filled pistol-slot${shownItems.pistol <= 0 || paidLocked ? ' depleted' : ''}${pistolArmed ? ' armed' : ''}${pistolDragging ? ' dragging' : ''}`}
+          className={`item-slot filled pistol-slot${shownItems.pistol <= 0 ? ' depleted' : ''}${pistolArmed ? ' armed' : ''}${pistolDragging ? ' dragging' : ''}`}
           data-slot="2"
           data-item="pistol"
           data-count={shownItems.pistol}
           data-pistol-mode={pistolMode}
-          disabled={busy || items.pistol <= 0 || paidLocked || session.movesExhausted}
+          disabled={busy || items.pistol <= 0 || session.movesExhausted}
           aria-label={`${ITEM_LABEL.pistol} x${shownItems.pistol}`}
           onClick={onPistolClick}
           onPointerDown={onPistolPointerDown}
@@ -1932,20 +1951,6 @@ function PlayScreen({
         </div>
       )}
 
-      {session.movesExhausted && !testing && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card">
-            <h2>步数用尽</h2>
-            <p>可以使用医疗箱继续，或结束本局。</p>
-            <div className="menu-actions">
-              <button type="button" className="btn primary" onClick={onUseMedkit} disabled={items.medkit <= 0 || busy}>
-                使用医疗箱
-              </button>
-              <button type="button" className="btn ghost" onClick={onEndRun}>结束游戏</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {settingsOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">

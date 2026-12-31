@@ -72,7 +72,7 @@ test('drops are kept above the old caps and pity resets after an item', () => {
   assert.equal(pity.pity, 0);
 });
 
-test('bomb destroys ice and fruit, spends one move, and a second use cannot spend again', () => {
+test('bomb destroys ice and fruit, spends no move, and a second use cannot spend again', () => {
   const mask = fullMask();
   const fruits = mask.map(() => mask[0].map(() => 'kiwi'));
   const ice = mask.map(() => mask[0].map(() => 0));
@@ -91,7 +91,7 @@ test('bomb destroys ice and fruit, spends one move, and a second use cannot spen
   assert.equal(blasted.blasted.fruits[4][4], null);
   assert.equal(blasted.blasted.score, 90);
   assert.equal(blasted.session.items.bomb, 0);
-  assert.equal(blasted.session.moves, 3);
+  assert.equal(blasted.session.moves, 4);
   assert.equal(blasted.session.score, session.score + 90);
 
   const again = applyBombUse(blasted.session, { x: 4, y: 4 }, seeded(5));
@@ -101,7 +101,7 @@ test('bomb destroys ice and fruit, spends one move, and a second use cannot spen
   assert.equal(again.session.moves, blasted.session.moves);
 });
 
-test('pistol clears one kind including ice and spends one move', () => {
+test('pistol clears one kind including ice and spends no move', () => {
   const mask = fullMask();
   const fruits = mask.map((row, y) => row.map((_, x) => (x < 5 ? 'apple' : 'banana')));
   const ice = mask.map(() => mask[0].map(() => 0));
@@ -117,7 +117,7 @@ test('pistol clears one kind including ice and spends one move', () => {
   const shot = applyPistolUse(session, { x: 1, y: 2 }, seeded(9));
   assert.equal(shot.ok, true);
   assert.equal(shot.shot.score, 500);
-  assert.equal(shot.session.moves, 5);
+  assert.equal(shot.session.moves, 6);
   assert.equal(shot.session.items.pistol, 0);
   assert.equal(shot.shot.fruits.every((row) => row.every((fruit) => fruit !== 'apple')), true);
   assert.equal(shot.shot.fruits[2][6], 'banana');
@@ -179,23 +179,26 @@ test('medkit adds 10 moves, refreshes fruit, keeps ice, and leaves a legal trian
   assert.equal(again.session.score, used.session.score);
 });
 
-test('moves at zero wait for a medkit instead of ending the game', () => {
+test('moves at zero auto-release a medkit and otherwise end the game', () => {
   const session = createEndlessSession(seeded(21));
   session.moves = 0;
+  session.score = 800;
+  session.ice[1][1] = 1;
   session.items = { magnifier: 0, bomb: 1, pistol: 1, medkit: 1 };
-  const held = resolveNoMoves(session, seeded(22));
-  assert.equal(held.session.gameOver, false);
-  assert.equal(held.session.movesExhausted, true);
-  assert.equal(applyBombUse(held.session, { x: 0, y: 0 }, seeded(23)).ok, false);
-  assert.equal(applyPistolUse(held.session, { x: 0, y: 0 }, seeded(23)).ok, false);
-
-  const continued = applyMedkit(held.session, seeded(24));
-  assert.equal(continued.ok, true);
-  assert.equal(continued.session.moves, 10);
-  assert.equal(continued.session.movesExhausted, false);
-  assert.equal(continued.session.gameOver, false);
+  const iceBefore = session.ice.map((row) => row.slice());
+  const released = resolveNoMoves(session, seeded(22));
+  assert.equal(released.medkitReleased, true);
+  assert.equal(released.session.gameOver, false);
+  assert.equal(released.session.movesExhausted, false);
+  assert.equal(released.session.moves, 10);
+  assert.equal(released.session.items.medkit, 0);
+  assert.equal(released.session.score, 800);
+  assert.deepEqual(released.session.ice, iceBefore);
+  assert.equal(applyBombUse(released.session, { x: 0, y: 0 }, seeded(23)).ok, true);
+  assert.equal(applyBombUse(released.session, { x: 0, y: 0 }, seeded(23)).session.moves, 10);
 
   const noKit = resolveNoMoves({ ...session, items: { ...session.items, medkit: 0 } }, seeded(22));
+  assert.equal(noKit.medkitReleased, false);
   assert.equal(noKit.session.gameOver, true);
   assert.equal(noKit.session.endReason, 'moves');
 });

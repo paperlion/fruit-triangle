@@ -83,6 +83,21 @@ test('juice fill grows with cleared fruit and carries overflow to the next cup',
   assert.equal(formatGrouped(1000000), '1,000,000');
 });
 
+test('a save with no moves releases a medkit or ends the run', () => {
+  globalThis.localStorage = memoryStorage();
+  const rescued = { ...sampleSession(900), moves: 0, items: { magnifier: 1, bomb: 0, pistol: 0, medkit: 1 } };
+  writeSave(rescued);
+  const restored = sessionFromSave(loadSave());
+  assert.equal(restored.gameOver, false);
+  assert.equal(restored.moves, 10);
+  assert.equal(restored.items.medkit, 0);
+  assert.equal(restored.score, 900);
+
+  const ended = sessionFromSave({ ...rescued, items: { ...rescued.items, medkit: 0 } });
+  assert.equal(ended.gameOver, true);
+  assert.equal(ended.endReason, 'moves');
+});
+
 test('continue keeps juice and does not re-grant a claimed cup reward', () => {
   globalThis.localStorage = memoryStorage();
   const session = sampleSession(1200);

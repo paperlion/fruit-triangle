@@ -43,34 +43,49 @@ test('each cleared fruit adds one juice and a cup holds 200', () => {
   assert.equal(many.fill, 100);
 });
 
-test('juice rewards use the shared cup rates and stay pending until claimed', () => {
+test('juice rewards drop half the time and keep the item weights among drops', () => {
+  assert.equal(EndlessModeConfig.juiceItemChance, 0.5);
+  assert.equal(EndlessModeConfig.juiceDrinkScore, 5000);
   assert.deepEqual(EndlessModeConfig.juiceRewardWeights, {
     magnifier: 0.50,
     bomb: 0.25,
     pistol: 0.20,
     medkit: 0.05,
   });
-  assert.equal(rollJuiceReward(() => 0.10), 'magnifier');
-  assert.equal(rollJuiceReward(() => 0.60), 'bomb');
-  assert.equal(rollJuiceReward(() => 0.80), 'pistol');
-  assert.equal(rollJuiceReward(() => 0.97), 'medkit');
+  const rolls = (values) => {
+    let index = 0;
+    return () => values[index++];
+  };
+  assert.equal(rollJuiceReward(rolls([0.10, 0.10])), 'magnifier');
+  assert.equal(rollJuiceReward(rolls([0.10, 0.60])), 'bomb');
+  assert.equal(rollJuiceReward(rolls([0.10, 0.80])), 'pistol');
+  assert.equal(rollJuiceReward(rolls([0.10, 0.97])), 'medkit');
+  assert.equal(rollJuiceReward(rolls([0.50, 0.10])), null);
+  assert.equal(rollJuiceReward(rolls([0.90, 0.10])), null);
 
   const session = {
     items: { magnifier: 1, bomb: 0, pistol: 0, medkit: 0 },
     juice: 40,
+    score: 120,
     pendingJuiceRewards: 2,
     stats: { juiceRewards: 0, itemsGained: { magnifier: 0, bomb: 0, pistol: 0, medkit: 0 } },
   };
-  const first = claimJuiceReward(session, () => 0.1);
+  const first = claimJuiceReward(session, rolls([0.1, 0.1]));
   assert.equal(first.claimed, true);
   assert.equal(first.item, 'magnifier');
   assert.equal(first.session.items.magnifier, 2);
+  assert.equal(first.session.score, 5120);
   assert.equal(first.session.pendingJuiceRewards, 1);
-  const second = claimJuiceReward(first.session, () => 0.1);
+  const second = claimJuiceReward(first.session, rolls([0.9, 0.1]));
+  assert.equal(second.claimed, true);
+  assert.equal(second.item, null);
+  assert.equal(second.session.items.magnifier, 2);
+  assert.equal(second.session.score, 10120);
   assert.equal(second.session.pendingJuiceRewards, 0);
-  const again = claimJuiceReward(second.session, () => 0.1);
+  const again = claimJuiceReward(second.session, rolls([0.1, 0.1]));
   assert.equal(again.claimed, false);
-  assert.equal(again.session.items.magnifier, 3);
+  assert.equal(again.session.items.magnifier, 2);
+  assert.equal(again.session.score, 10120);
 });
 
 test('triangle clears add juice, while magnifier and medkit do not', () => {

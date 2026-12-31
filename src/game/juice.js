@@ -83,6 +83,7 @@ function pickWeighted(weights, rng) {
 }
 
 export function rollJuiceReward(rng = Math.random) {
+  if (rng() >= EndlessModeConfig.juiceItemChance) return null;
   return pickWeighted(EndlessModeConfig.juiceRewardWeights, rng);
 }
 
@@ -96,15 +97,17 @@ export function claimJuiceReward(session, rng = Math.random) {
     return { session, item: null, claimed: false };
   }
   const item = rollJuiceReward(rng);
-  const added = addItem(session.items, item);
+  const added = item ? addItem(session.items, item) : { items: normalizeItems(session.items) };
   const stats = session.stats
     ? {
       ...session.stats,
       juiceRewards: (session.stats.juiceRewards || 0) + 1,
-      itemsGained: {
-        ...session.stats.itemsGained,
-        [item]: (session.stats.itemsGained?.[item] || 0) + 1,
-      },
+      itemsGained: item
+        ? {
+          ...session.stats.itemsGained,
+          [item]: (session.stats.itemsGained?.[item] || 0) + 1,
+        }
+        : session.stats.itemsGained,
     }
     : session.stats;
   return {
@@ -113,6 +116,7 @@ export function claimJuiceReward(session, rng = Math.random) {
     session: {
       ...session,
       items: added.items,
+      score: (Number(session.score) || 0) + EndlessModeConfig.juiceDrinkScore,
       pendingJuiceRewards: pending - 1,
       stats,
     },

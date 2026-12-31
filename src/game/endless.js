@@ -389,7 +389,6 @@ export function spendMagnifier(session) {
 
 export function hasRescueItem(session) {
   if (itemCount(session.items, 'medkit') > 0) return true;
-  if (session.moves < 1) return false;
   return itemCount(session.items, 'bomb') > 0 || itemCount(session.items, 'pistol') > 0;
 }
 
@@ -406,37 +405,42 @@ export function endGame(session, reason) {
   };
 }
 
-function holdForMedkit(session) {
-  return {
-    ...session,
-    gameOver: false,
-    movesExhausted: true,
-    noMoves: false,
-    endReason: null,
-  };
+export function autoReleaseMedkit(session, rng = Math.random) {
+  if (!session || session.mode === 'test' || session.gameOver) {
+    return { ok: false, session, released: false };
+  }
+  if (session.moves > 0 || itemCount(session.items, 'medkit') <= 0) {
+    return { ok: false, session, released: false };
+  }
+  const healed = applyMedkit(session, rng);
+  if (!healed.ok) return { ok: false, session, released: false };
+  return { ok: true, session: healed.session, released: true, gain: healed.gain };
 }
 
 export function resolveNoMoves(session, rng = Math.random) {
-  if (session.gameOver) return { session, autoShuffled: false };
-  if (session.mode === 'test') return { session: { ...session, noMoves: false, movesExhausted: false }, autoShuffled: false };
+  if (session.gameOver) return { session, autoShuffled: false, medkitReleased: false };
+  if (session.mode === 'test') {
+    return { session: { ...session, noMoves: false, movesExhausted: false }, autoShuffled: false, medkitReleased: false };
+  }
   if (session.moves <= 0) {
-    if (itemCount(session.items, 'medkit') > 0) {
-      return { session: holdForMedkit(session), autoShuffled: false };
+    const released = autoReleaseMedkit(session, rng);
+    if (released.released) {
+      return { session: released.session, autoShuffled: false, medkitReleased: true };
     }
-    return { session: endGame(session, 'moves'), autoShuffled: false };
+    return { session: endGame(session, 'moves'), autoShuffled: false, medkitReleased: false };
   }
   if (hasValidTriangle(session.mask, session.fruits, session.ice)) {
-    return { session: { ...session, noMoves: false, movesExhausted: false }, autoShuffled: false };
+    return { session: { ...session, noMoves: false, movesExhausted: false }, autoShuffled: false, medkitReleased: false };
   }
   if (hasRescueItem(session)) {
-    return { session: { ...session, noMoves: true }, autoShuffled: false };
+    return { session: { ...session, noMoves: true }, autoShuffled: false, medkitReleased: false };
   }
   if (session.moves < EndlessModeConfig.autoShuffleCost) {
-    return { session: endGame({ ...session, noMoves: true }, 'no-moves-for-shuffle'), autoShuffled: false };
+    return { session: endGame({ ...session, noMoves: true }, 'no-moves-for-shuffle'), autoShuffled: false, medkitReleased: false };
   }
   const shuffled = tryShuffleBoard(session, rng);
   if (!shuffled.ok) {
-    return { session: endGame({ ...session, noMoves: true }, 'no-valid-board'), autoShuffled: false };
+    return { session: endGame({ ...session, noMoves: true }, 'no-valid-board'), autoShuffled: false, medkitReleased: false };
   }
   let next = {
     ...session,
@@ -449,7 +453,9 @@ export function resolveNoMoves(session, rng = Math.random) {
     },
   };
   if (next.moves <= 0) {
-    next = itemCount(next.items, 'medkit') > 0 ? holdForMedkit(next) : endGame(next, 'moves');
+    const released = autoReleaseMedkit(next, rng);
+    if (released.released) return { session: released.session, autoShuffled: true, medkitReleased: true };
+    next = endGame(next, 'moves');
   }
-  return { session: next, autoShuffled: true };
+  return { session: next, autoShuffled: true, medkitReleased: false };
 }
