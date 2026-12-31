@@ -1416,7 +1416,7 @@ function mascotSrc(mood, blink, pose, drinkPhase) {
   if (drinkPhase === 'pickup') return CHILD_ART.pickup;
   if (drinkPhase === 'drink') return CHILD_ART.drink;
   if (drinkPhase === 'satisfied') return CHILD_ART.satisfied;
-  if (drinkPhase === 'return') return CHILD_ART.returnHold;
+  if (drinkPhase === 'return') return CHILD_ART.pickup;
   if (pose === 'lean') return CHILD_ART.leanRight;
   if (pose === 'standLeft') return blink ? CHILD_ART.standLeft : CHILD_ART.standLeft;
   if (mood === 'smile') return CHILD_ART.smile;

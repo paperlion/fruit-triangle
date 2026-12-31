@@ -77,9 +77,9 @@ These are observed problems or unverified visuals. They are not game rules.
 
 - Coconut art is new. A browser pass showed it on the board, and the user still needs to approve the drawing.
 - Spout, stream, and glass share a center anchor. A browser pass measured a 0px center delta on 430×900, 430×700, and 390×700. A person should still watch a pour.
-- Drink pickup, sip, satisfied hold, and return were watched on those three sizes. Hand alignment on the short screens is tighter and still needs a person to watch the motion.
+- Drink pickup, sip, satisfied hold, and return were recaptured from one run on 430×900. The same large juicer glass stays visible, the sip liquid drops, and that empty glass returns under the spout. A person should still watch the motion, including the short screens.
 - Bomb and pistol drag previews, the 3×3 blast, and the same-kind highlight were watched. A person should still confirm the explosion and shot feel.
-- Fruit board, drink sip, and trophy room were recaptured after the half-cut orange and gripping-hand update. A person should still approve the drawings and watch the drink motion on a short screen.
+- Fruit board and trophy room were recaptured after the half-cut orange update. A person should still approve the fruit drawings.
 
 ## Retired, not bugs
 
@@ -88,6 +88,7 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Recent changes
 
+c88d541 Refresh GAME_CONTEXT.md after the fruit and drink art commit.
 7f8c9da Redraw half-cut oranges and grip the drink glass.
 3a43737 Refresh GAME_CONTEXT.md after the animation audit commit.
 9afe6d7 Record animation audit and ChatGPT-facing spec details.
@@ -95,7 +96,6 @@ These are observed problems or unverified visuals. They are not game rules.
 769fea9 Auto-release medkits and change juice and item rules
 8fc00f5 Set juice cup capacity to 200 cleared fruits
 7312b9e Pour juice from the spout mouth into the glass
-c15bf06 Join the juice pour from the spout opening into the glass
 
 ## Test coverage
 
@@ -125,6 +125,7 @@ None held open. Older prompt wording that disagrees with the confirmed drink, me
 - Recorded the watched animation audit in TEST_PLAN.md. Older drink, medkit, and item-cost wording stays in GAME_SPEC.md as superseded.
 - Redrew the orange as a half cut, clarified the apple silhouette, and updated kitchen decorations to that orange art.
 - Pickup, sip, satisfied hold, and return now show the child's hands gripping the glass, with the sip juice lower than the full pickup glass.
+- Restored the drink sequence so the child lifts the large juicer glass, drinks while the liquid drops, and returns that same empty glass under the spout.
 
 ## 2026-12-31
 
@@ -134,4 +135,3 @@ None held open. Older prompt wording that disagrees with the confirmed drink, me
 - Juice capacity is 200.
 
 ## Earlier on this branch
-
