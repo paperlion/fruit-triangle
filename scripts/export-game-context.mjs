@@ -69,7 +69,7 @@ ${fruitLines}
 - Bomb: fuse when armed, drag follower, 3x3 range, explosion, then settle.
 - Pistol: crosshair, same-kind highlight, shot animation, then settle.
 - Medkit: heal wash, +${EndlessModeConfig.medkitMoveGain}步, fruit refresh.
-- Drink: notice, pickup of the same full glass, sip, satisfied hold of the empty glass, return, then an awarded item flies after the glass is back.
+- Drink: notice, lean, grip, pickup of the same full large glass, sip while the liquid drops, satisfied hold of the empty glass, return, then an awarded item flies after the glass is back. Hands hold that glass.
 - Animation audit belongs in TEST_PLAN.md. A watched pass is not a substitute for a human look at the blueberry, the circular orange cross-section, hand alignment, and pour feel.
 
 ## Juice and trophies
@@ -87,7 +87,9 @@ ${trophyLines}
 
 ## Implemented vs unimplemented
 
-Implemented: endless play, ice, items, juice drink, trophies, test mode, save/continue, six fruits with no coconut, auto medkit, debug panel in dev.
+Implemented: endless play, ice, items, juice drink, trophies, test mode, save/continue, six fruits with no coconut, auto medkit, debug panel in dev, clear previews, drink with the large glass, settings, tutorial, and clear-count banners.
+
+Not built: achievements and cosmetic collections. Those stay a design proposal in P2_DESIGN.md.
 
 Not a current rule: juice capacity 1000, always granting a drink item, medkit +5, bomb or pistol costing a move, a moves-exhausted tap prompt, shuffle item, peach or coconut as a board fruit.
 

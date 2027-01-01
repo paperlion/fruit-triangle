@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/game/triangle.test.js src/game/board-rules.test.js src/game/items.test.js src/game/endless.test.js src/game/save.test.js src/game/juice.test.js",
+    "test": "node --test src/game/triangle.test.js src/game/board-rules.test.js src/game/items.test.js src/game/endless.test.js src/game/save.test.js src/game/juice.test.js src/game/preview.test.js src/game/feedback.test.js src/game/settings.test.js src/game/emotion.test.js src/game/tutorial.test.js",
     "simulate": "node src/game/simulate-endless.js",
+    "simulate_balance": "node src/game/simulate-balance.js",
     "export_game_context": "node scripts/export-game-context.mjs",
     "run_all_tests": "node scripts/run-all-tests.mjs"
   },

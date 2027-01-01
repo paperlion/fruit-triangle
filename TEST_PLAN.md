@@ -2,8 +2,9 @@
 
 ## Automated
 
-- `npm test` covers triangle rules, board rules, items, endless moves, juice, saves, trophies, medkit auto-release, drink score and 50% item chance, free bomb and pistol, and save migration that removes peach and coconut.
-- `npm run simulate` plays endless games.
+- `npm test` covers triangle rules, board rules, items, endless moves, juice, saves, trophies, medkit auto-release, drink score and 50% item chance, free bomb and pistol, save migration that removes peach and coconut, clear previews, clear-count banners, settings, emotion order, and tutorial steps.
+- `npm run simulate` plays a short endless sample.
+- `npm run simulate_balance` plays at least 10000 fixed-seed games and writes a balance report. It does not change balance numbers.
 - `npm run build` builds the production bundle.
 - `npm run run_all_tests` runs test, simulate, build, and `export_game_context`.
 
@@ -11,16 +12,20 @@
 
 Watch the running game. Do not mark a check passed from code alone.
 
-- Home buttons, both new-game confirms, continue, and trophy room.
+- Home buttons, both new-game confirms, continue, settings, and trophy room.
 - New endless board shows apple, banana, kiwi, and blueberry. The whole blueberry stays visible. Grapes appear after the early set.
 - An older save that contains peach or coconut continues with a playable board and no peach or coconut.
 - Test-mode board shows a circular orange cross-section, a round apple with stem and leaf, and no coconut.
-- Drink pickup lifts the same large juicer glass. The sip shows that glass at the mouth with a lower liquid level. Satisfied hold and return keep that same empty glass.
+- Selecting three valid fruits shows a preview of the real cleared count and score before or as the clear starts.
+- Bomb and pistol aim show the real cells, count, and score. Moves stay unchanged.
+- Drink grip reaches for the table glass. Pickup lifts that same large juicer glass. Hands hold that glass. The sip shows that glass at the mouth with a lower liquid level. Satisfied hold and return keep that same empty glass.
 - Selected fruit stroke, ice overlay, and juice fill against capacity 200.
 - Pour leaves the spout and enters the glass, with the spout over the glass center.
-- Drink pickup, sip, and return use the same large glass. A finished drink shows +5000. An item flies in only when one is awarded.
+- A finished drink shows +5000. An item flies in only when one is awarded.
 - Medkit auto-release at 0 moves ends with restored moves and a lower medkit count.
-- Bomb and pistol leave moves unchanged. Drag shows the item following the pointer, bomb range, and pistol same-kind highlight. Explosion and shot animations play before settle.
+- Settings keep separate music and sound volumes after reload. Large text, high contrast, animation speed, and reduced motion change the UI without changing the board.
+- Tutorial can be completed or skipped, and can be replayed from settings.
+- Trophy award does not cover the board for long. Trophy room shows the wood cabinet and metallic bronze, silver, and gold.
 - Dev debug panel can set up juice, drink, moves, items, and score without changing the stored endless save.
 
 ## Animation audit
@@ -28,12 +33,14 @@ Watch the running game. Do not mark a check passed from code alone.
 Watch the running game. Record what was seen. Do not treat a screenshot-only pass as a finished human approval.
 
 - Triangle clear: slice or gather, juicer run, pour from the spout into the glass, then gravity and refill.
-- Drink: notice, pickup of the same full glass, sip while the level falls, satisfied hold of the empty glass, return of that glass to the table, then an awarded item flies to the bar.
-- Bomb: drag follower, 3×3 range, explosion, then settle. Moves stay the same.
-- Pistol: drag follower, crosshair, same-kind highlight, shot, then settle. Moves stay the same.
+- Drink: idle blink, notice, lean, grip of the table glass, lift of that same full large glass, sip while the level falls along the tilt, satisfied hold of the empty glass, return of that glass to the table, then an awarded item flies to the bar.
+- Bomb: drag follower, 3×3 range, count and score preview, explosion, then settle. Moves stay the same.
+- Pistol: drag follower, crosshair, same-kind highlight, count and score preview, shot, then settle. Moves stay the same.
+- Large clear of 15 or more shows the matching banner without covering fruit.
 - Medkit: heal wash and `+10步`. At 0 moves a remaining medkit releases on its own.
+- Trophy award and trophy room.
 - Spout, stream, and glass share one center on 430×900, 430×700, and 390×700.
 
 ## Not automated
 
-Animation timing, hand alignment, fruit drawing approval, and spout alignment need a watched browser check.
+Animation timing, hand alignment, fruit drawing approval, spout alignment, and trophy metal approval need a watched browser check.

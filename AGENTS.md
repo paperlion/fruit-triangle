@@ -23,6 +23,10 @@ Read this file before changing the fruit-triangle game.
 - Bomb and pistol cost no move.
 - Grapes stay in the fruit set and appear after the early fruit set.
 - The fruit set is apple, banana, kiwi, blueberry, grape, and orange. Coconut is removed. Peach is not restored. Older saves that contain peach or coconut replace those cells with a remaining fruit.
+- The orange stays a front-facing circular cross-section. Blueberries stay unclipped inside their cells.
+- Drink animation uses the large juicer glass, and the child's hands hold that glass.
+- Gameplay balance numbers stay unchanged unless a later confirmation changes them.
+- Achievements and cosmetic collections stay a design proposal until confirmed.
 
 ## Commands
 

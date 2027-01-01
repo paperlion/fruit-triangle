@@ -20,6 +20,13 @@ import childLeanRightUrl from './assets/kitchen/child-lean-right.png';
 import childPickupUrl from './assets/kitchen/child-pickup.png';
 import childDrinkUrl from './assets/kitchen/child-drink.png';
 import childSatisfiedUrl from './assets/kitchen/child-satisfied.png';
+import childHoldPickupUrl from './assets/kitchen/child-hold-pickup.png';
+import childHoldDrinkUrl from './assets/kitchen/child-hold-drink.png';
+import childHoldDrinkHalfUrl from './assets/kitchen/child-hold-drink-half.png';
+import childHoldDrinkLowUrl from './assets/kitchen/child-hold-drink-low.png';
+import childHoldDrinkEmptyUrl from './assets/kitchen/child-hold-drink-empty.png';
+import childHoldSatisfiedUrl from './assets/kitchen/child-hold-satisfied.png';
+import childHoldReturnUrl from './assets/kitchen/child-hold-return.png';
 import appleUrl from './assets/kitchen/fruit-apple.png';
 import bananaUrl from './assets/kitchen/fruit-banana.png';
 import kiwiUrl from './assets/kitchen/fruit-kiwi.png';
@@ -71,6 +78,13 @@ export const CHILD_ART = {
   pickup: childPickupUrl,
   drink: childDrinkUrl,
   satisfied: childSatisfiedUrl,
+  holdPickup: childHoldPickupUrl,
+  holdDrink: childHoldDrinkUrl,
+  holdDrinkHalf: childHoldDrinkHalfUrl,
+  holdDrinkLow: childHoldDrinkLowUrl,
+  holdDrinkEmpty: childHoldDrinkEmptyUrl,
+  holdSatisfied: childHoldSatisfiedUrl,
+  holdReturn: childHoldReturnUrl,
   happy: childHappyUrl,
 };
 
