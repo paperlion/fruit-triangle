@@ -26,6 +26,7 @@
 - Pickup, sip, satisfied hold, and return show the child's hands wrapping the large juicer glass. The sip glass sits at the mouth, and the liquid line steps down from the full pickup glass. Short screens enlarge that held glass so the grip and the falling liquid stay readable.
 - Restored the drink sequence so the child lifts the large juicer glass, drinks while the liquid drops, and returns that same empty glass under the spout.
 - Redrew the sip, satisfied hold, and return so the fingers wrap the large glass instead of reading as one block. The return frame keeps the empty glass in the child's hands.
+- Widened the finger gaps on the sip, satisfied hold, and return so each finger stays separate while the glass is held, including on short screens.
 
 ## 2026-12-31
 
