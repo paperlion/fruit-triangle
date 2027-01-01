@@ -1,0 +1,36 @@
+# Agent workflow
+
+Read this file before changing the fruit-triangle game.
+
+## Permanent workflow
+
+1. Read `GAME_SPEC.md`, `UI_SPEC.md`, `TEST_PLAN.md`, `CHANGELOG.md`, and `KNOWN_ISSUES.md`.
+2. Compare the new request with those docs and with the current code, config, assets, tests, and git history. Do not assume an older prompt still matches the project.
+3. Confirm the scope. Later confirmed rules win. Older wording that disagrees is superseded, not an open conflict, once a later user decision has settled it.
+4. Update the requirement docs before or with the code change. Keep confirmed rules separate from implementation status and open questions. Do not write a bug as an official rule.
+5. Implement only the confirmed scope. Do not drop a feature just because a new prompt omitted it. Do not restore a retired rule.
+6. Update tests for the changed behavior.
+7. Run the full regression pipeline: `npm run run_all_tests`.
+8. Update `CHANGELOG.md` and `KNOWN_ISSUES.md`.
+9. Run `npm run export_game_context`.
+10. Report what changed, what was verified in the running game, and what still needs a human check. Do not mark an animation or layout check as passed unless the running game was watched.
+
+## Current confirmed rules
+
+- Juice capacity is 200 cleared fruits.
+- A finished drink adds 5000 score and awards an item 50% of the time. When an item is awarded, the weights are magnifier 50%, bomb 25%, pistol 20%, medkit 5%.
+- When moves hit zero, a remaining medkit releases on its own and restores 10 moves.
+- Bomb and pistol cost no move.
+- Grapes stay in the fruit set and appear after the early fruit set.
+- The seventh fruit is coconut. Older saves that still say peach load as coconut.
+
+## Commands
+
+```bash
+npm install
+npm run dev
+npm test
+npm run build
+npm run run_all_tests
+npm run export_game_context
+```
