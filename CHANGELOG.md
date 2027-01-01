@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Kept the whole blueberry visible on the board. The fruit image itself was clipped on the left and right, so the sides of the berry were cut off.
-- Redrew the orange as a round whole orange.
+- Redrew the orange as a front-facing circular cross-section with radial segments, white membranes, a small white center, and a peel ring.
 - Removed coconut. Peach is not restored, and no replacement fruit was added. Older saves that contain peach or coconut replace those cells with a remaining fruit for that level.
 - Recorded the current rules in AGENTS.md, GAME_SPEC.md, UI_SPEC.md, and TEST_PLAN.md.
 - Added `npm run export_game_context` and `npm run run_all_tests`.

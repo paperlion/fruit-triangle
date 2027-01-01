@@ -79,4 +79,4 @@ These older prompt lines are not current rules:
 ## Open questions
 
 - None held open after the later confirmed drink, medkit, and item-cost rules.
-- Visual approval of the blueberry and round orange, spout alignment, and drink animation still needs a human look. That is a check, not an open rule conflict.
+- Visual approval of the blueberry and the circular orange cross-section, spout alignment, and drink animation still needs a human look. That is a check, not an open rule conflict.

@@ -14,7 +14,7 @@ Watch the running game. Do not mark a check passed from code alone.
 - Home buttons, both new-game confirms, continue, and trophy room.
 - New endless board shows apple, banana, kiwi, and blueberry. The whole blueberry stays visible. Grapes appear after the early set.
 - An older save that contains peach or coconut continues with a playable board and no peach or coconut.
-- Test-mode board shows a round orange, a round apple with stem and leaf, and no coconut.
+- Test-mode board shows a circular orange cross-section, a round apple with stem and leaf, and no coconut.
 - Drink pickup lifts the same large juicer glass. The sip shows that glass at the mouth with a lower liquid level. Satisfied hold and return keep that same empty glass.
 - Selected fruit stroke, ice overlay, and juice fill against capacity 200.
 - Pour leaves the spout and enters the glass, with the spout over the glass center.

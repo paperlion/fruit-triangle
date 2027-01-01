@@ -70,7 +70,7 @@ ${fruitLines}
 - Pistol: crosshair, same-kind highlight, shot animation, then settle.
 - Medkit: heal wash, +${EndlessModeConfig.medkitMoveGain}步, fruit refresh.
 - Drink: notice, pickup of the same full glass, sip, satisfied hold of the empty glass, return, then an awarded item flies after the glass is back.
-- Animation audit belongs in TEST_PLAN.md. A watched pass is not a substitute for a human look at the blueberry, the round orange, hand alignment, and pour feel.
+- Animation audit belongs in TEST_PLAN.md. A watched pass is not a substitute for a human look at the blueberry, the circular orange cross-section, hand alignment, and pour feel.
 
 ## Juice and trophies
 
