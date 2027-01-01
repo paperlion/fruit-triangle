@@ -98,7 +98,7 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Recent changes
 
-94d8a96 Restore the pre-polish layout, toolbar, and immediate clears.
+7f1e356 Restore the pre-polish layout, toolbar, and immediate clears.
 1609450 Merge pull request #3 from paperlion/cursor/visual-quality-polish-0e27
 5c65206 Merge pull request #2 from paperlion/cursor/blueberry-orange-visuals-223f
 4aa8c35 Refresh known issues and GAME_CONTEXT after the drink wrap redraw.
