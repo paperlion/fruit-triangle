@@ -558,9 +558,9 @@ export default function GameApp() {
         applyEmotion('drink-sip');
         const sipSteps = 8;
         for (let step = 1; step <= sipSteps; step += 1) {
-          const remain = Math.round(juiceCapacity() * (1 - step / sipSteps));
-          setJuiceFill(remain);
-          juiceFillRef.current = remain;
+          const remain = Math.round(juiceCapacity() * (1 - step / (sipSteps - 1)));
+          setJuiceFill(Math.max(0, remain));
+          juiceFillRef.current = Math.max(0, remain);
           await waitDrink(Math.round(DRINK_SIP_MS / sipSteps));
           if (drinkRun.current !== drinkId || runRef.current !== runId) return;
         }
@@ -1582,9 +1582,9 @@ function drinkHoldSrc(drinkPhase, juiceFill) {
   if (drinkPhase === 'pickup') return CHILD_ART.holdPickup;
   if (drinkPhase === 'drink') {
     const ratio = juiceFillRatio(juiceFill);
-    if (ratio > 0.72) return CHILD_ART.holdDrink;
-    if (ratio > 0.45) return CHILD_ART.holdDrinkHalf;
-    if (ratio > 0.16) return CHILD_ART.holdDrinkLow;
+    if (ratio > 0.62) return CHILD_ART.holdDrink;
+    if (ratio > 0.32) return CHILD_ART.holdDrinkHalf;
+    if (ratio > 0.08) return CHILD_ART.holdDrinkLow;
     return CHILD_ART.holdDrinkEmpty;
   }
   if (drinkPhase === 'satisfied') return CHILD_ART.holdSatisfied;
