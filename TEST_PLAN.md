@@ -18,7 +18,7 @@ Watch the running game. Do not mark a check passed from code alone.
 - Test-mode board shows a circular orange cross-section, a round apple with stem and leaf, and no coconut.
 - Selecting three valid fruits shows a preview of the real cleared count and score before or as the clear starts.
 - Bomb and pistol aim show the real cells, count, and score. Moves stay unchanged.
-- Drink grip reaches for the table glass. Pickup lifts that same large juicer glass. Hands hold that glass. The sip shows that glass at the mouth with a lower liquid level. Satisfied hold and return keep that same empty glass.
+- Drink grip reaches for the table glass. Pickup lifts that same large juicer glass. Hands wrap that glass. The sip shows that glass at the mouth with a lower liquid level. Satisfied hold and return keep that same empty glass in the hands, with the same wrapping grip.
 - Selected fruit stroke, ice overlay, and juice fill against capacity 200.
 - Pour leaves the spout and enters the glass, with the spout over the glass center.
 - A finished drink shows +5000. An item flies in only when one is awarded.

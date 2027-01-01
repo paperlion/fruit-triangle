@@ -25,6 +25,7 @@
 - Redrew the orange as a half cut, clarified the apple silhouette, and updated kitchen decorations to that orange art.
 - Pickup, sip, satisfied hold, and return show the child's hands wrapping the large juicer glass. The sip glass sits at the mouth, and the liquid line steps down from the full pickup glass. Short screens enlarge that held glass so the grip and the falling liquid stay readable.
 - Restored the drink sequence so the child lifts the large juicer glass, drinks while the liquid drops, and returns that same empty glass under the spout.
+- Redrew the sip, satisfied hold, and return so the fingers wrap the large glass instead of reading as one block. The return frame keeps the empty glass in the child's hands.
 
 ## 2026-12-31
 

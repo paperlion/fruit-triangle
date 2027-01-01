@@ -69,7 +69,7 @@ ${fruitLines}
 - Bomb: fuse when armed, drag follower, 3x3 range, explosion, then settle.
 - Pistol: crosshair, same-kind highlight, shot animation, then settle.
 - Medkit: heal wash, +${EndlessModeConfig.medkitMoveGain}步, fruit refresh.
-- Drink: notice, lean, grip, pickup of the same full large glass, sip while the liquid drops, satisfied hold of the empty glass, return, then an awarded item flies after the glass is back. Hands hold that glass.
+- Drink: notice, lean, grip, pickup of the same full large glass, sip while the liquid drops, satisfied hold of the empty glass, return with that empty glass still in the hands, then an awarded item flies after the glass is back. Fingers wrap that glass.
 - Animation audit belongs in TEST_PLAN.md. A watched pass is not a substitute for a human look at the blueberry, the circular orange cross-section, hand alignment, and pour feel.
 
 ## Juice and trophies
