@@ -82,16 +82,20 @@ ${trophyLines}
 ## UI layout
 
 - Phone portrait kitchen layout: score, moves, board, four item buttons, spout, glass, child.
-- Home: continue when a save exists, new game, trophy room, settings. Test mode is under settings.
-- Dev builds show a debug panel. Debug changes do not write the player save.
+- The play board uses the pre-polish size. The child at the bottom keeps the original display scale.
+- Home: continue when a save exists, new game, trophy room, settings. Test mode is under settings. Settings do not include volume, large text, high contrast, animation speed, reduced motion, or tutorial replay.
+- There is no first-run tutorial.
+- A successful triangle clear starts immediately. There is no forced 520ms preview wait.
+- Test mode shows the full test toolbar.
+- Dev builds show a debug panel. Debug changes do not write the player save. The debug panel includes a trophy test button.
 
 ## Implemented vs unimplemented
 
-Implemented: endless play, ice, items, juice drink, trophies, test mode, save/continue, six fruits with no coconut, auto medkit, debug panel in dev, clear previews, drink with the large glass, settings, tutorial, and clear-count banners.
+Implemented: endless play, ice, items, juice drink, trophies, test mode, save/continue, six fruits with no coconut, auto medkit, debug panel in dev, clear previews without a forced wait, drink with the large glass, and clear-count banners.
 
 Not built: achievements and cosmetic collections. Those stay a design proposal in P2_DESIGN.md.
 
-Not a current rule: juice capacity 1000, always granting a drink item, medkit +5, bomb or pistol costing a move, a moves-exhausted tap prompt, shuffle item, peach or coconut as a board fruit.
+Not a current rule: juice capacity 1000, always granting a drink item, medkit +5, bomb or pistol costing a move, a moves-exhausted tap prompt, shuffle item, peach or coconut as a board fruit, the later polish layout, a forced 520ms preview wait, extra player settings, or a first-run tutorial.
 
 ## Known bugs
 
@@ -106,7 +110,8 @@ ${recent}
 - \`npm test\`: ${pkg.scripts.test}
 - \`npm run simulate\`: endless simulation
 - \`npm run build\`: production build
-- \`npm run run_all_tests\`: test, simulate, build, and context export
+- \`npm run test:browser\`: development-build checks that buttons are visible and clickable, animations complete, and the board does not jump in size
+- \`npm run run_all_tests\`: test, simulate, build, browser regression, and context export
 - Browser checks are listed in TEST_PLAN.md and are not marked passed unless the running game was watched.
 
 ## Open conflicts

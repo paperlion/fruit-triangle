@@ -262,11 +262,11 @@ h1 {
   --pad: 7px;
   --gap: 3px;
   position: relative;
-  width: min(100%, calc(100dvh - 362px));
+  width: min(100%, calc(100dvh - 332px));
   flex: 0 0 auto;
   min-height: 0;
   aspect-ratio: 1 / 1;
-  max-height: calc(100dvh - 362px);
+  max-height: calc(100dvh - 332px);
   margin: 0 auto;
 }
 
@@ -421,20 +421,20 @@ h1 {
 }
 
 .score-popup {
-  position: static;
-  left: auto;
-  top: auto;
+  position: absolute;
+  left: 50%;
+  top: 42%;
   z-index: 6;
-  transform: none;
+  transform: translate(-50%, -50%);
   pointer-events: none;
-  font-size: 26px;
+  font-size: 32px;
   font-weight: 800;
-  text-shadow: 0 1px 0 rgba(255, 248, 236, 0.8);
-  animation: status-popup 0.9s ease-out forwards;
+  text-shadow: 0 2px 8px rgba(40, 20, 8, 0.35);
+  animation: smoke-popup 0.9s ease-out forwards;
 }
 
-.score-popup.gain { color: #8a3b10; }
-.score-popup.fail { color: #b42318; font-size: 26px; }
+.score-popup.gain { color: #fff6d2; }
+.score-popup.fail { color: #ff3b30; font-size: 40px; }
 
 .move-float {
   position: absolute;
@@ -463,15 +463,14 @@ h1 {
 }
 
 .board-banner {
-  position: static;
-  left: auto;
-  top: auto;
-  z-index: 6;
-  transform: none;
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  z-index: 5;
+  transform: translateX(-50%);
   background: rgba(255, 246, 232, 0.96);
-  border: 2px solid #e2b07a;
   border-radius: 999px;
-  padding: 4px 12px;
+  padding: 8px 14px;
   font-weight: 800;
   pointer-events: none;
 }
@@ -662,20 +661,8 @@ h1 {
   z-index: 9;
 }
 
-.juice-station.holding-glass .play-child {
-  height: min(100%, 252px);
-  left: 2px;
-  z-index: 9;
-}
-
 .juice-station.drink-notice .play-child {
   animation: mascot-notice 0.32s ease;
-}
-
-.juice-station.drink-grip .play-child {
-  height: min(96%, 236px);
-  left: 0;
-  z-index: 9;
 }
 
 .spout-cup {
@@ -1006,11 +993,11 @@ h1 {
   left: 8px;
   right: 8px;
   bottom: 8px;
-  z-index: 30;
+  z-index: 40;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 42%;
+  max-height: 78%;
   overflow: auto;
   background: #fff6e8;
   border-radius: 12px;
@@ -1372,8 +1359,8 @@ h1 {
 }
 
 .play-panel.testing .board-wrap {
-  width: min(100%, calc(100dvh - 362px));
-  max-height: calc(100dvh - 362px);
+  width: min(100%, calc(100dvh - 332px));
+  max-height: calc(100dvh - 332px);
   flex: 0 0 auto;
 }
 
@@ -1663,8 +1650,8 @@ h1 {
   .hud-score strong,
   .hud-moves strong { font-size: 26px; }
   .board-wrap {
-    width: min(100%, calc(100dvh - 404px));
-    max-height: calc(100dvh - 404px);
+    width: min(100%, calc(100dvh - 328px));
+    max-height: calc(100dvh - 328px);
     flex: 0 0 auto;
   }
   .trophy-cheer { bottom: 92px; }
@@ -1681,27 +1668,6 @@ h1 {
   .juice-stream-flow { width: 8px; height: 52px; transform-origin: top center; }
   .juice-mouth { width: 12px; height: 8px; }
   .juicer-body { height: 96px; left: 152px; right: auto; bottom: 56px; }
-  .play-panel:has(.juice-station.holding-glass) .board-wrap {
-    width: min(100%, calc(100dvh - 448px));
-    max-height: calc(100dvh - 448px);
-  }
-  .juice-station.holding-glass {
-    flex: 0 0 168px;
-    min-height: 168px;
-    height: 168px;
-  }
-  .juice-station.holding-glass .play-child { height: min(100%, 160px); left: 4px; }
-  .juice-station.drink-grip .play-child { height: min(100%, 112px); left: -2px; }
-  .play-panel.testing:has(.juice-station.holding-glass) .board-wrap {
-    width: min(100%, calc(100dvh - 530px));
-    max-height: calc(100dvh - 530px);
-  }
-  .play-panel.testing .juice-station.holding-glass {
-    flex: 0 0 156px;
-    min-height: 156px;
-    height: 156px;
-  }
-  .play-panel.testing .juice-station.holding-glass .play-child { height: min(100%, 148px); left: 4px; }
   .home-stage { padding-bottom: 56px; }
   .home-juicer { height: min(30dvh, 196px); }
   .home-child { height: min(28dvh, 180px); }
@@ -1710,8 +1676,8 @@ h1 {
     linear-gradient(180deg, #f08b45 0 68px, #f4dcb8 68px, #efd0a6 58%, #e8c394 100%);
   }
   .play-panel.testing .board-wrap {
-    width: min(100%, calc(100dvh - 498px));
-    max-height: calc(100dvh - 498px);
+    width: min(100%, calc(100dvh - 468px));
+    max-height: calc(100dvh - 468px);
   }
   .play-panel.testing .juice-station {
     flex: 0 0 96px;
@@ -1726,8 +1692,6 @@ h1 {
 
 @media (max-width: 400px) and (max-height: 740px) {
   .juicer-body { left: 132px; }
-  .juice-station.holding-glass .play-child { height: min(100%, 154px); left: 4px; }
-  .juice-station.drink-grip .play-child { height: min(100%, 108px); left: -2px; }
 }
 
 .play-child {
@@ -1822,22 +1786,12 @@ h1 {
   box-shadow: inset 0 0 0 3px #ef7a32;
 }
 
-.play-status {
-  flex: 0 0 34px;
-  min-height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  pointer-events: none;
-}
-
 .preview-chip,
 .clear-banner {
-  position: static;
-  left: auto;
-  bottom: auto;
-  transform: none;
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
   z-index: 6;
   background: rgba(255, 246, 232, 0.96);
   border: 2px solid #e2b07a;
@@ -1853,47 +1807,6 @@ h1 {
   color: #8a3b10;
 }
 
-.settings-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-}
-
-.setting-row,
-.setting-check {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.setting-row input[type="range"] {
-  width: 58%;
-}
-
-.tutorial-card {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 12px;
-  z-index: 30;
-  background: rgba(255, 246, 232, 0.97);
-  border: 3px solid #e2b07a;
-  border-radius: 18px;
-  padding: 12px;
-  box-shadow: var(--shadow);
-}
-
-.tutorial-card p {
-  margin: 8px 0;
-  font-size: 18px;
-  line-height: 1.4;
-}
-
 .trophy-metal.trophy-bronze {
   filter: sepia(0.35) saturate(1.35) contrast(1.08) drop-shadow(0 2px 2px rgba(90, 48, 16, 0.35));
 }
@@ -1904,39 +1817,5 @@ h1 {
 
 .trophy-metal.trophy-gold {
   filter: saturate(1.25) brightness(1.08) contrast(1.08) drop-shadow(0 2px 3px rgba(140, 96, 16, 0.4));
-}
-
-.game-root.large-text {
-  font-size: 20px;
-}
-
-.game-root.large-text .hud-score strong,
-.game-root.large-text .hud-moves strong,
-.game-root.large-text .btn,
-.game-root.large-text .item-name,
-.game-root.large-text .item-count {
-  font-size: 1.15em;
-}
-
-.game-root.high-contrast {
-  --ink: #1a0e08;
-  --muted: #3a2416;
-}
-
-.game-root.high-contrast .cell,
-.game-root.high-contrast .fruit-piece,
-.game-root.high-contrast .item-slot,
-.game-root.high-contrast .hud-score,
-.game-root.high-contrast .hud-moves {
-  border-color: #1a0e08;
-  outline: 1px solid #1a0e08;
-}
-
-.game-root.reduced-motion .play-child,
-.game-root.reduced-motion .fruit-piece,
-.game-root.reduced-motion .cup-wrap,
-.game-root.reduced-motion .juice-stream-flow {
-  animation: none !important;
-  transition: none !important;
 }
 

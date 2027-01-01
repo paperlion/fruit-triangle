@@ -12,6 +12,7 @@ Confirmed rules for the current game. Implementation status and open questions a
 - Frozen fruit is not cleared. Its ice takes the existing hit.
 - Score is cleared count × 10 × integer side length × 2 when the triangle is diagonal.
 - After three selected fruits, the play UI may show a clear preview. The preview uses the same triangle evaluation as the clear. A preview does not spend a move or change score.
+- A successful triangle clear starts at once. There is no forced 520ms preview wait.
 
 ### Moves and difficulty
 
@@ -50,19 +51,20 @@ Confirmed rules for the current game. Implementation status and open questions a
 - Saves keep the run, juice, pending drink rewards, items, and trophies. Continue does not grant the same cup reward again.
 - An older save above capacity turns each full cup into a pending reward and keeps the leftover juice.
 - An older save that still contains peach or coconut replaces those cells with a remaining fruit from that save's level, and drops peach and coconut from the unlock list. Peach is not restored, and no replacement fruit is added.
-- Settings, volumes, and tutorial completion are saved separately from the endless run.
+- The endless run is saved separately from other local flags. Extra player settings and tutorial completion are not current rules.
 
 ### Test mode and debug
 
 - Test mode is opened from home 设置, then 测试模式. Test boards are not written to the endless save.
+- Test mode shows the full test toolbar: edit/play, freeze row, fruit tools, ice, thaw, and item inserts.
 - The debug panel is available only in a development build. Its changes stay in the current session and do not write the player save or trophy records.
+- A development build has a separate debug button that awards a trophy for testing. That award stays in the current session.
 
 ### Presentation helpers that do not change rules
 
 - Clear feedback labels follow cleared count: 3–5 and 6–14 stay quiet or modest, 15–24 show 精彩, 25–39 show 太棒了, and 40 or more show 完美消除. These labels do not change refunds or score.
-- Music volume and sound volume are separate saved settings.
-- Large text, high contrast, animation speed, and reduced motion are player settings. They do not change board rules.
-- A first-run tutorial may walk through triangle select, preview, and items. Skipping it does not change the run rules.
+- There is no first-run tutorial.
+- Settings open test mode and exit. Volume sliders, large text, high contrast, animation speed, reduced motion, and tutorial replay are not current settings.
 - Achievements and cosmetic collections are not current rules. They stay a design proposal until confirmed.
 
 ## Superseded wording
@@ -79,14 +81,18 @@ These older prompt lines are not current rules:
 - The seventh fruit is peach, watermelon, lemon, or coconut.
 - Shuffle is a player item.
 - Juice is visual only and does not change score.
+- The later polish layout that reserved a status slot and shrank the board.
+- A forced 520ms wait after a valid triangle before the clear starts.
+- Separate music and sound volumes, large text, high contrast, animation speed, and reduced motion as player settings.
+- A first-run tutorial, including tutorial replay from settings.
 
 ## Implementation status
 
 - The confirmed rules above are implemented in config, save restore, and the play UI.
 - Blueberries stay fully visible inside their cells. The orange is a front-facing circular cross-section. Coconut is removed.
 - Clear previews, drink animation, bomb and pistol aim previews, trophy award, and the trophy room are in the current UI.
-- Music and sound volumes, senior-player settings, the hands-on tutorial, and clear-count banners are in the current UI.
-- The debug panel can set juice, queue a drink, set moves to 1, add items, and add score. Those actions do not write the player save.
+- The play layout and full test toolbar match the layout from before the later visual polish. The child at the bottom keeps the original display scale.
+- The debug panel can set juice, queue a drink, set moves to 1, add items, add score, and award a trophy for testing. Those actions do not write the player save.
 
 ## Open questions
 

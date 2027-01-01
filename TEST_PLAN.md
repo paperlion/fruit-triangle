@@ -2,11 +2,12 @@
 
 ## Automated
 
-- `npm test` covers triangle rules, board rules, items, endless moves, juice, saves, trophies, medkit auto-release, drink score and 50% item chance, free bomb and pistol, save migration that removes peach and coconut, clear previews, clear-count banners, settings, emotion order, and tutorial steps.
+- `npm test` covers triangle rules, board rules, items, endless moves, juice, saves, trophies, medkit auto-release, drink score and 50% item chance, free bomb and pistol, save migration that removes peach and coconut, clear previews, clear-count banners, and emotion order.
 - `npm run simulate` plays a short endless sample.
 - `npm run simulate_balance` plays at least 10000 fixed-seed games and writes a balance report. It does not change balance numbers.
 - `npm run build` builds the production bundle.
-- `npm run run_all_tests` runs test, simulate, build, and `export_game_context`.
+- `npm run test:browser` opens a development build at 430×900, 430×700, and 390×700. It fails if required buttons are missing, covered, outside the viewport, or not clickable; if a valid triangle waits before the clear starts; if a clear, bomb, or pistol animation does not finish; or if the board jumps in size. It also checks the full test toolbar, the debug action buttons, and the trophy test button.
+- `npm run run_all_tests` runs test, simulate, build, browser regression, and `export_game_context`.
 
 ## Browser checks
 
@@ -16,23 +17,24 @@ Watch the running game. Do not mark a check passed from code alone.
 - New endless board shows apple, banana, kiwi, and blueberry. The whole blueberry stays visible. Grapes appear after the early set.
 - An older save that contains peach or coconut continues with a playable board and no peach or coconut.
 - Test-mode board shows a circular orange cross-section, a round apple with stem and leaf, and no coconut.
-- Selecting three valid fruits shows a preview of the real cleared count and score before or as the clear starts.
-- Bomb and pistol aim show the real cells, count, and score. Moves stay unchanged.
+- Test mode shows the full test toolbar. Every tool button is visible and clickable at 430×900, 430×700, and 390×700.
+- Selecting three valid fruits starts the clear immediately, without a forced 520ms preview wait.
+- Bomb and pistol aim show the real cells, count, and score. Moves stay unchanged. Drag still shows the range and plays the item animation.
 - Drink grip reaches for the table glass. Pickup lifts that same large juicer glass. Hands wrap that glass. The sip shows that glass at the mouth with a lower liquid level. Satisfied hold and return keep that same empty glass in the hands, with the same wrapping grip.
 - Selected fruit stroke, ice overlay, and juice fill against capacity 200.
 - Pour leaves the spout and enters the glass, with the spout over the glass center.
 - A finished drink shows +5000. An item flies in only when one is awarded.
 - Medkit auto-release at 0 moves ends with restored moves and a lower medkit count.
-- Settings keep separate music and sound volumes after reload. Large text, high contrast, animation speed, and reduced motion change the UI without changing the board.
-- Tutorial can be completed or skipped, and can be replayed from settings.
+- Settings open test mode and exit. Volume sliders, large text, high contrast, animation speed, reduced motion, and tutorial replay are absent.
+- There is no first-run tutorial card.
 - Trophy award does not cover the board for long. Trophy room shows the wood cabinet and metallic bronze, silver, and gold.
-- Dev debug panel can set up juice, drink, moves, items, and score without changing the stored endless save.
+- Dev debug panel can set up juice, drink, moves, items, score, and a test trophy without changing the stored endless save. Debug action buttons stay visible and clickable without a tutorial cover, including at 430×700 and 390×700.
 
 ## Animation audit
 
 Watch the running game. Record what was seen. Do not treat a screenshot-only pass as a finished human approval.
 
-- Triangle clear: slice or gather, juicer run, pour from the spout into the glass, then gravity and refill.
+- Triangle clear: slice or gather, juicer run, pour from the spout into the glass, then gravity and refill. The clear starts without a forced preview wait.
 - Drink: idle blink, notice, lean, grip of the table glass, lift of that same full large glass, sip while the level falls along the tilt, satisfied hold of the empty glass, return of that glass to the table, then an awarded item flies to the bar.
 - Bomb: drag follower, 3×3 range, count and score preview, explosion, then settle. Moves stay the same.
 - Pistol: drag follower, crosshair, same-kind highlight, count and score preview, shot, then settle. Moves stay the same.
@@ -40,6 +42,7 @@ Watch the running game. Record what was seen. Do not treat a screenshot-only pas
 - Medkit: heal wash and `+10步`. At 0 moves a remaining medkit releases on its own.
 - Trophy award and trophy room.
 - Spout, stream, and glass share one center on 430×900, 430×700, and 390×700.
+- The child at the bottom keeps the original display scale on those three viewports.
 
 ## Not automated
 

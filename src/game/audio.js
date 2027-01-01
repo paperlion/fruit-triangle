@@ -1,9 +1,9 @@
-import { loadSettings } from './settings.js';
-
 let context = null;
 let musicTimer = null;
 let musicStep = 0;
-let settings = loadSettings();
+
+const MUSIC_VOLUME = 0.45;
+const SOUND_VOLUME = 0.7;
 
 function audioContext() {
   const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -16,12 +16,6 @@ export function unlockAudio() {
   const ctx = audioContext();
   if (ctx?.state === 'suspended') ctx.resume();
   return ctx;
-}
-
-export function applyAudioSettings(next) {
-  settings = next || loadSettings();
-  if (settings.musicVolume <= 0) stopMusic();
-  else if (musicTimer) startMusic();
 }
 
 function tone(freq, duration, volume, type = 'sine') {
@@ -42,7 +36,7 @@ function tone(freq, duration, volume, type = 'sine') {
 }
 
 export function playSound(name) {
-  const volume = (settings.soundVolume || 0) * 0.18;
+  const volume = SOUND_VOLUME * 0.18;
   if (name === 'select') tone(520, 0.08, volume, 'triangle');
   else if (name === 'clear') tone(660, 0.12, volume, 'triangle');
   else if (name === 'fail') tone(180, 0.16, volume, 'sawtooth');
@@ -61,14 +55,14 @@ export function playSound(name) {
 const MELODY = [392, 440, 494, 440, 392, 330, 349, 392];
 
 function playMusicNote() {
-  const volume = (settings.musicVolume || 0) * 0.05;
+  const volume = MUSIC_VOLUME * 0.05;
   if (volume <= 0) return;
   tone(MELODY[musicStep % MELODY.length], 0.28, volume, 'sine');
   musicStep += 1;
 }
 
 export function startMusic() {
-  if (musicTimer || (settings.musicVolume || 0) <= 0) return;
+  if (musicTimer) return;
   unlockAudio();
   playMusicNote();
   musicTimer = setInterval(playMusicNote, 420);

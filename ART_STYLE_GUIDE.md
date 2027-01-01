@@ -37,9 +37,9 @@ Warm cartoon fruit-juice kitchen. One lighting direction, one outline weight, an
 
 - Item icons stay illustrated: magnifier, bomb, pistol, medkit.
 - Trophy room is a wood cabinet. Bronze, silver, and gold read as metal, not flat paint.
-- Type stays large. High contrast and large-text settings may enlarge it further. Older players should read score, moves, and item counts without squinting.
+- Type stays large. Older players should read score, moves, and item counts without squinting.
 
 ## Motion
 
 - Clear, fall, bomb, pistol, ice, medkit, item reward, and trophy effects stay readable and do not cover the board.
-- Reduced motion shortens travel and skips decorative loops. Standard drink still uses the large glass.
+- Drink still uses the large glass.

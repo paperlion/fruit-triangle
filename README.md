@@ -37,6 +37,7 @@ npm run preview
 ```bash
 npm test
 npm run simulate
+npm run test:browser
 npm run run_all_tests
 npm run export_game_context
 ```
