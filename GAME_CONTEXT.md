@@ -92,6 +92,7 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Recent changes
 
+4e56c03 Redraw drink wraps and keep the empty glass in the return hold.
 6e4861e Redraw the drink grip and lower the sip liquid line.
 ba2e3be Polish the kitchen visuals and hold the large drink glass.
 3ae4849 Redraw the orange as a circular cross-section.
@@ -99,7 +100,6 @@ ba2e3be Polish the kitchen visuals and hold the large drink glass.
 1837bd1 Merge pull request #1 from paperlion/cursor/import-fruit-triangle-game-aba2
 d505f81 Restore the large juicer glass through the drink sequence.
 c88d541 Refresh GAME_CONTEXT.md after the fruit and drink art commit.
-7f8c9da Redraw half-cut oranges and grip the drink glass.
 
 ## Test coverage
 
