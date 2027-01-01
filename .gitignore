@@ -2,3 +2,7 @@ node_modules
 dist
 .DS_Store
 *.local
+balance-report.json
+capture-polish.mjs
+capture-drink.mjs
+.capture-*.mjs

@@ -262,11 +262,11 @@ h1 {
   --pad: 7px;
   --gap: 3px;
   position: relative;
-  width: min(100%, calc(100dvh - 332px));
+  width: min(100%, calc(100dvh - 362px));
   flex: 0 0 auto;
   min-height: 0;
   aspect-ratio: 1 / 1;
-  max-height: calc(100dvh - 332px);
+  max-height: calc(100dvh - 362px);
   margin: 0 auto;
 }
 
@@ -421,20 +421,20 @@ h1 {
 }
 
 .score-popup {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  z-index: 3;
-  transform: translate(-50%, -50%);
+  position: static;
+  left: auto;
+  top: auto;
+  z-index: 6;
+  transform: none;
   pointer-events: none;
-  font-size: 32px;
+  font-size: 26px;
   font-weight: 800;
-  text-shadow: 0 2px 8px rgba(40, 20, 8, 0.35);
-  animation: smoke-popup 0.9s ease-out forwards;
+  text-shadow: 0 1px 0 rgba(255, 248, 236, 0.8);
+  animation: status-popup 0.9s ease-out forwards;
 }
 
-.score-popup.gain { color: #fff6d2; }
-.score-popup.fail { color: #ff3b30; font-size: 40px; }
+.score-popup.gain { color: #8a3b10; }
+.score-popup.fail { color: #b42318; font-size: 26px; }
 
 .move-float {
   position: absolute;
@@ -463,14 +463,15 @@ h1 {
 }
 
 .board-banner {
-  position: absolute;
-  left: 50%;
-  top: 12%;
-  z-index: 5;
-  transform: translateX(-50%);
+  position: static;
+  left: auto;
+  top: auto;
+  z-index: 6;
+  transform: none;
   background: rgba(255, 246, 232, 0.96);
+  border: 2px solid #e2b07a;
   border-radius: 999px;
-  padding: 8px 14px;
+  padding: 4px 12px;
   font-weight: 800;
   pointer-events: none;
 }
@@ -557,6 +558,8 @@ h1 {
 }
 
 .item-bar {
+  position: relative;
+  z-index: 8;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
@@ -659,8 +662,20 @@ h1 {
   z-index: 9;
 }
 
+.juice-station.holding-glass .play-child {
+  height: min(100%, 252px);
+  left: 2px;
+  z-index: 9;
+}
+
 .juice-station.drink-notice .play-child {
   animation: mascot-notice 0.32s ease;
+}
+
+.juice-station.drink-grip .play-child {
+  height: min(96%, 236px);
+  left: 0;
+  z-index: 9;
 }
 
 .spout-cup {
@@ -684,6 +699,8 @@ h1 {
   transform: translate(var(--spout-shift-x), 0);
   position: relative;
   z-index: 4;
+  opacity: 0;
+  visibility: hidden;
 }
 
 .juice-stream {
@@ -748,29 +765,14 @@ h1 {
   overflow: visible;
 }
 
-.juice-station.drink-pickup .cup-wrap,
-.juice-station.drink-drink .cup-wrap,
-.juice-station.drink-satisfied .cup-wrap,
-.juice-station.drink-return .cup-wrap {
-  z-index: 7;
-  opacity: 1;
+.juice-station.holding-glass .cup-wrap {
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
-.juice-station.drink-pickup .cup-wrap {
-  transform: translate(-138px, -12px) rotate(0deg) scale(0.82);
-}
-
-.juice-station.drink-drink .cup-wrap {
-  transform: translate(-118px, -58px) rotate(-36deg) scale(0.78);
-}
-
-.juice-station.drink-satisfied .cup-wrap {
-  transform: translate(-132px, -28px) rotate(0deg) scale(0.74);
-}
-
-.juice-station.drink-return .cup-wrap,
-.juice-station.drink-notice .cup-wrap {
+.juice-station.drink-notice .cup-wrap,
+.juice-station.drink-lean .cup-wrap {
   transform: none;
 }
 
@@ -821,30 +823,32 @@ h1 {
   animation: cup-swap 0.28s ease;
 }
 
-.juice-station.running .spout-art {
+.juice-station.running .juicer-body {
   animation: juicer-run 0.28s linear infinite;
 }
 
 .trophy-cheer {
   position: absolute;
   left: 50%;
-  top: 18%;
+  top: auto;
+  bottom: 132px;
   transform: translateX(-50%);
   z-index: 20;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   background: rgba(255, 246, 232, 0.96);
-  border-radius: 20px;
-  padding: 12px 16px;
+  border: 2px solid #e2b07a;
+  border-radius: 18px;
+  padding: 6px 12px;
   pointer-events: none;
   animation: cheer-in 1.8s ease forwards;
 }
 
 .trophy-cheer img {
-  width: 72px;
-  height: 72px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
 }
 
@@ -945,6 +949,17 @@ h1 {
   color: #4a2814;
 }
 
+.over-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 18px;
+  border-radius: 20px;
+  background: rgba(255, 246, 232, 0.94);
+  box-shadow: 0 8px 18px rgba(70, 36, 12, 0.16);
+}
+
 .over-score {
   margin: 0;
   font-size: 28px;
@@ -973,6 +988,8 @@ h1 {
 
 .modal-card {
   width: min(100%, 340px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
   background: #fff6e8;
   border-radius: 22px;
   padding: 18px;
@@ -1355,8 +1372,8 @@ h1 {
 }
 
 .play-panel.testing .board-wrap {
-  width: min(100%, calc(100dvh - 332px));
-  max-height: calc(100dvh - 332px);
+  width: min(100%, calc(100dvh - 362px));
+  max-height: calc(100dvh - 362px);
   flex: 0 0 auto;
 }
 
@@ -1438,6 +1455,12 @@ h1 {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.86); }
   18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -120%) scale(1.08); }
+}
+
+@keyframes status-popup {
+  0% { opacity: 0; transform: translateY(4px) scale(0.92); }
+  18% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-6px) scale(1.04); }
 }
 
 @keyframes slice-left {
@@ -1619,8 +1642,8 @@ h1 {
 }
 
 @keyframes juicer-run {
-  0%, 100% { transform: translate(var(--spout-shift-x), 0); }
-  50% { transform: translate(var(--spout-shift-x), 1px); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(1px); }
 }
 
 @keyframes cup-swap {
@@ -1640,26 +1663,45 @@ h1 {
   .hud-score strong,
   .hud-moves strong { font-size: 26px; }
   .board-wrap {
-    width: min(100%, calc(100dvh - 328px));
-    max-height: calc(100dvh - 328px);
+    width: min(100%, calc(100dvh - 404px));
+    max-height: calc(100dvh - 404px);
     flex: 0 0 auto;
   }
+  .trophy-cheer { bottom: 92px; }
   .item-slot { min-height: 74px; }
   .item-icon,
   .bomb-icon-wrap,
   .bomb-icon { width: 36px; height: 36px; }
   .juice-station { flex: 0 0 118px; min-height: 118px; height: 118px; padding-bottom: 8px; }
   .play-child { height: min(100%, 108px); }
-  .spout-cup { width: 132px; --spout-mouth-y: 40px; --spout-shift-x: -9px; }
+  .spout-cup { width: 132px; --spout-mouth-y: 40px; --spout-shift-x: -8px; }
   .cup-wrap { width: 62px; height: 68px; }
   .spout-art { width: 78px; height: 40px; margin-bottom: 1px; }
   .juice-stream { width: 8px; height: 50px; }
   .juice-stream-flow { width: 8px; height: 52px; transform-origin: top center; }
   .juice-mouth { width: 12px; height: 8px; }
-  .juice-station.drink-pickup .cup-wrap { transform: translate(-156px, -14px) rotate(0deg) scale(0.84); }
-  .juice-station.drink-drink .cup-wrap { transform: translate(-138px, -42px) rotate(-36deg) scale(0.80); }
-  .juice-station.drink-satisfied .cup-wrap { transform: translate(-162px, -20px) rotate(0deg) scale(0.78); }
-  .juice-station.drink-return .cup-wrap { transform: none; }
+  .juicer-body { height: 96px; left: 152px; right: auto; bottom: 56px; }
+  .play-panel:has(.juice-station.holding-glass) .board-wrap {
+    width: min(100%, calc(100dvh - 448px));
+    max-height: calc(100dvh - 448px);
+  }
+  .juice-station.holding-glass {
+    flex: 0 0 168px;
+    min-height: 168px;
+    height: 168px;
+  }
+  .juice-station.holding-glass .play-child { height: min(100%, 160px); left: 4px; }
+  .juice-station.drink-grip .play-child { height: min(100%, 112px); left: -2px; }
+  .play-panel.testing:has(.juice-station.holding-glass) .board-wrap {
+    width: min(100%, calc(100dvh - 530px));
+    max-height: calc(100dvh - 530px);
+  }
+  .play-panel.testing .juice-station.holding-glass {
+    flex: 0 0 156px;
+    min-height: 156px;
+    height: 156px;
+  }
+  .play-panel.testing .juice-station.holding-glass .play-child { height: min(100%, 148px); left: 4px; }
   .home-stage { padding-bottom: 56px; }
   .home-juicer { height: min(30dvh, 196px); }
   .home-child { height: min(28dvh, 180px); }
@@ -1668,8 +1710,8 @@ h1 {
     linear-gradient(180deg, #f08b45 0 68px, #f4dcb8 68px, #efd0a6 58%, #e8c394 100%);
   }
   .play-panel.testing .board-wrap {
-    width: min(100%, calc(100dvh - 468px));
-    max-height: calc(100dvh - 468px);
+    width: min(100%, calc(100dvh - 498px));
+    max-height: calc(100dvh - 498px);
   }
   .play-panel.testing .juice-station {
     flex: 0 0 96px;
@@ -1677,14 +1719,224 @@ h1 {
     height: 96px;
   }
   .play-panel.testing .cup-wrap { width: 52px; height: 58px; }
-  .play-panel.testing .spout-cup { --spout-mouth-y: 34px; --spout-shift-x: -8px; }
+  .play-panel.testing .spout-cup { --spout-mouth-y: 34px; --spout-shift-x: -7px; }
   .play-panel.testing .spout-art { width: 68px; height: 34px; }
   .play-panel.testing .item-slot { min-height: 64px; }
 }
 
 @media (max-width: 400px) and (max-height: 740px) {
-  .juice-station.drink-pickup .cup-wrap { transform: translate(-142px, -16px) rotate(0deg) scale(0.84); }
-  .juice-station.drink-drink .cup-wrap { transform: translate(-138px, -42px) rotate(-36deg) scale(0.80); }
-  .juice-station.drink-satisfied .cup-wrap { transform: translate(-148px, -22px) rotate(0deg) scale(0.80); }
-  .juice-station.drink-return .cup-wrap { transform: none; }
+  .juicer-body { left: 132px; }
+  .juice-station.holding-glass .play-child { height: min(100%, 154px); left: 4px; }
+  .juice-station.drink-grip .play-child { height: min(100%, 108px); left: -2px; }
 }
+
+.play-child {
+  animation: mascot-breath 3.2s ease-in-out infinite;
+}
+
+.juice-station.drinking .play-child {
+  animation: none;
+}
+
+
+@keyframes mascot-breath {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.juicer-body {
+  position: absolute;
+  left: 126px;
+  right: auto;
+  bottom: 118px;
+  height: 146px;
+  width: auto;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 10px rgba(70, 36, 12, 0.18));
+}
+
+@media (max-height: 740px) {
+  .juicer-body { height: 96px; left: 152px; right: auto; bottom: 56px; }
+}
+
+@media (max-width: 400px) and (max-height: 740px) {
+  .juicer-body { left: 132px; }
+}
+
+.play-panel.testing .juicer-body {
+  height: 92px;
+  left: 154px;
+  right: auto;
+  bottom: 62px;
+}
+
+@media (max-height: 740px) {
+  .play-panel.testing .juicer-body {
+    height: 78px;
+    left: 154px;
+    right: auto;
+    bottom: 42px;
+  }
+}
+
+.juice-station.drinking .juicer-body {
+  opacity: 1;
+}
+
+.spout-cup,
+.cup-wrap {
+  z-index: 5;
+}
+
+.cup-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 8% 14% 18% 10%;
+  border-left: 3px solid rgba(255, 255, 255, 0.42);
+  border-radius: 10px 0 0 16px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.juice-surface {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: -6px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #ffe08a, #f0a033 70%);
+  box-shadow: 0 1px 0 rgba(255, 248, 220, 0.7);
+}
+
+
+.fruit-piece.candidate,
+.cell.candidate {
+  outline: 2px dashed #c85a18;
+  outline-offset: -2px;
+}
+
+.fruit-piece.preview-clear,
+.cell.preview-clear {
+  box-shadow: inset 0 0 0 3px #ef7a32;
+}
+
+.play-status {
+  flex: 0 0 34px;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.preview-chip,
+.clear-banner {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  z-index: 6;
+  background: rgba(255, 246, 232, 0.96);
+  border: 2px solid #e2b07a;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-weight: 800;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.clear-banner {
+  font-size: 22px;
+  color: #8a3b10;
+}
+
+.settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.setting-row,
+.setting-check {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.setting-row input[type="range"] {
+  width: 58%;
+}
+
+.tutorial-card {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  z-index: 30;
+  background: rgba(255, 246, 232, 0.97);
+  border: 3px solid #e2b07a;
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+
+.tutorial-card p {
+  margin: 8px 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.trophy-metal.trophy-bronze {
+  filter: sepia(0.35) saturate(1.35) contrast(1.08) drop-shadow(0 2px 2px rgba(90, 48, 16, 0.35));
+}
+
+.trophy-metal.trophy-silver {
+  filter: grayscale(0.15) brightness(1.12) contrast(1.12) drop-shadow(0 2px 3px rgba(80, 88, 96, 0.4));
+}
+
+.trophy-metal.trophy-gold {
+  filter: saturate(1.25) brightness(1.08) contrast(1.08) drop-shadow(0 2px 3px rgba(140, 96, 16, 0.4));
+}
+
+.game-root.large-text {
+  font-size: 20px;
+}
+
+.game-root.large-text .hud-score strong,
+.game-root.large-text .hud-moves strong,
+.game-root.large-text .btn,
+.game-root.large-text .item-name,
+.game-root.large-text .item-count {
+  font-size: 1.15em;
+}
+
+.game-root.high-contrast {
+  --ink: #1a0e08;
+  --muted: #3a2416;
+}
+
+.game-root.high-contrast .cell,
+.game-root.high-contrast .fruit-piece,
+.game-root.high-contrast .item-slot,
+.game-root.high-contrast .hud-score,
+.game-root.high-contrast .hud-moves {
+  border-color: #1a0e08;
+  outline: 1px solid #1a0e08;
+}
+
+.game-root.reduced-motion .play-child,
+.game-root.reduced-motion .fruit-piece,
+.game-root.reduced-motion .cup-wrap,
+.game-root.reduced-motion .juice-stream-flow {
+  animation: none !important;
+  transition: none !important;
+}
+
