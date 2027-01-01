@@ -2,12 +2,18 @@
 
 ## Unreleased
 
+- Restored the play layout, original child display scale, and full test toolbar from before the later visual polish. The circular orange, unclipped blueberry, and large-glass drink art stay.
+- Removed the forced 520ms preview wait. A successful triangle clear starts immediately.
+- Removed the extra player settings and the first-run tutorial.
+- Kept bomb and pistol drag range and their own animations.
+- Added a development debug button that awards a trophy for testing. Debug action buttons sit at the top of the panel so they stay visible and clickable.
+- Added browser regression tests for visible and clickable buttons, finished animations, and a stable board size.
 - Added triangle, bomb, pistol, and magnifier previews that use the same calculations as the real clears.
 - Stretched the drink to about 3–4 seconds: notice, lean, grip, lift, sip with falling liquid, satisfied hold, and return. Grip reaches for the table glass. Pickup, sip, satisfied hold, and return keep that large juicer glass in the child's hands.
 - Showed the juicer as a cartoon appliance, thickened the glass, and added a liquid surface.
-- Placed the spout mouth over the glass center, and moved clear banners, score popups, and aim previews into the slot between the board and the item bar.
+- Placed the spout mouth over the glass center. Clear banners, score popups, and aim previews later returned to board overlays so the restored layout does not reserve a status slot.
 - Added clear-count banners for 精彩, 太棒了, and 完美消除 without changing refunds or score.
-- Added separate saved music and sound volumes, large text, high contrast, animation speed, reduced motion, and a skippable first-run tutorial.
+- Extra saved music and sound volumes, large text, high contrast, animation speed, reduced motion, and the first-run tutorial were later removed.
 - Unified menu, pause, settings, trophy award, and trophy room styling. Trophy metals use a metallic finish.
 - Added ART_STYLE_GUIDE.md and a P2 design proposal for achievements and cosmetics. Those collections are not built.
 - Added a 10000-game fixed-seed balance simulation. Balance numbers were not changed.

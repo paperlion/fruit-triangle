@@ -70,7 +70,7 @@ import {
   normalizeJuice,
   normalizePendingRewards,
 } from './juice.js';
-import { TROPHY_TIERS } from './trophies.js';
+import { TROPHY_TIERS, pendingTrophies } from './trophies.js';
 import {
   candidateThirdCells,
   previewBomb,
@@ -80,21 +80,13 @@ import {
   previewTriangle,
 } from './preview.js';
 import { clearFeedbackTier, shouldShowClearBanner } from './feedback.js';
-import {
-  loadSettings,
-  saveSettings,
-  scaledMs,
-  settingsClassName,
-} from './settings.js';
-import { applyAudioSettings, playSound, startMusic, unlockAudio } from './audio.js';
-import { loadTutorialDone, nextTutorialIndex, saveTutorialDone, tutorialStep } from './tutorial.js';
+import { playSound, startMusic, unlockAudio } from './audio.js';
 import { idleEmotion, nextEmotion } from './emotion.js';
 
 const SLICE_MS = 640;
 const GATHER_MS = 240;
 const BLEND_MS = 280;
 const POUR_MS = 420;
-const PREVIEW_MS = 520;
 const DRINK_NOTICE_MS = 280;
 const DRINK_LEAN_MS = 260;
 const DRINK_GRIP_MS = 320;
@@ -112,11 +104,9 @@ const LEVEL_MS = 1200;
 const FLY_MS = 700;
 const IS_DEV = Boolean(import.meta.env?.DEV);
 
-let motionSettings = loadSettings();
-
 function wait(timerRef, ms) {
   return new Promise((resolve) => {
-    timerRef.current = setTimeout(resolve, scaledMs(ms, motionSettings));
+    timerRef.current = setTimeout(resolve, ms);
   });
 }
 
@@ -209,11 +199,8 @@ export default function GameApp() {
   const [homeSettingsOpen, setHomeSettingsOpen] = useState(false);
   const [newGameConfirm, setNewGameConfirm] = useState(0);
   const [drinkPhase, setDrinkPhase] = useState('idle');
-  const [settings, setSettings] = useState(() => loadSettings());
   const [preview, setPreview] = useState(null);
   const [clearBanner, setClearBanner] = useState(null);
-  const [tutorialIndex, setTutorialIndex] = useState(() => (loadTutorialDone() ? -1 : 0));
-  const tutorialIndexRef = useRef(loadTutorialDone() ? -1 : 0);
   const emotionRef = useRef(idleEmotion());
   const juiceFillRef = useRef(0);
   const moodTimer = useRef(null);
@@ -235,8 +222,6 @@ export default function GameApp() {
   const shootRef = useRef(null);
   const debugHoldSave = useRef(false);
   sessionRef.current = session;
-  tutorialIndexRef.current = tutorialIndex;
-  motionSettings = settings;
   busyRef.current = busy;
   bombModeRef.current = bombMode;
   pistolModeRef.current = pistolMode;
@@ -251,41 +236,12 @@ export default function GameApp() {
   }, []);
 
   useEffect(() => {
-    applyAudioSettings(settings);
-  }, [settings]);
-
-  useEffect(() => {
     const blink = setInterval(() => {
       setMascotBlink(true);
       setTimeout(() => setMascotBlink(false), 180);
     }, 3200);
     return () => clearInterval(blink);
   }, []);
-
-  function updateSettings(patch) {
-    const next = saveSettings({ ...settings, ...patch });
-    setSettings(next);
-    applyAudioSettings(next);
-  }
-
-  function finishTutorial() {
-    saveTutorialDone(true);
-    setTutorialIndex(-1);
-  }
-
-  function advanceTutorial() {
-    const next = nextTutorialIndex(tutorialIndexRef.current);
-    if (next >= 3) finishTutorial();
-    else setTutorialIndex(next);
-  }
-
-  function noteTutorial(stepId) {
-    const current = tutorialIndexRef.current;
-    if (current < 0) return;
-    const step = tutorialStep(current);
-    if (!step || step.id !== stepId) return;
-    advanceTutorial();
-  }
 
   useEffect(() => {
     if (screen !== 'play' || !session || session.mode === 'test') return;
@@ -509,7 +465,7 @@ export default function GameApp() {
       let last = Date.now();
       const tick = () => {
         const now = Date.now();
-        if (!window.__fruitDrinkHold) left -= (now - last) / Math.max(0.35, scaledMs(1000, motionSettings) / 1000);
+        if (!window.__fruitDrinkHold) left -= now - last;
         last = now;
         if (left <= 0) resolve();
         else drinkTimer.current = setTimeout(tick, 32);
@@ -1006,11 +962,7 @@ export default function GameApp() {
     const shown = previewTriangle(current.mask, current.fruits, current.ice, nextSelection);
     setPreview(shown);
     setTriangle(nextSelection);
-    noteTutorial('select');
-    noteTutorial('preview');
     setClearedKeys(new Set(result.eliminated.map(cellKey)));
-    await wait(timerRef, PREVIEW_MS);
-    if (runRef.current !== runId) return;
     setPhase('slice');
     playSound('clear');
     const gained = result.score;
@@ -1111,7 +1063,6 @@ export default function GameApp() {
     setSelection([]);
     setTriangle(found.vertices);
     setPreview(found);
-    noteTutorial('items');
     setHint(true);
     clearTimeout(hintTimer.current);
     hintTimer.current = setTimeout(() => {
@@ -1270,7 +1221,6 @@ export default function GameApp() {
     const blasted = applyBomb(current.mask, current.fruits, current.ice, { x, y });
     const spent = spendItem(current.items, 'bomb');
     if (!spent.spent) return;
-    noteTutorial('items');
     const moves = current.moves;
     lockBoard();
     clearHint();
@@ -1330,7 +1280,6 @@ export default function GameApp() {
     if (!shotResult.ok || shotResult.eliminated.length === 0) return;
     const spent = spendItem(current.items, 'pistol');
     if (!spent.spent) return;
-    noteTutorial('items');
     const locked = shotResult.cells.map((cell) => ({ ...cell }));
     const moves = current.moves;
     const runId = runRef.current;
@@ -1405,6 +1354,21 @@ export default function GameApp() {
     if (action === 'bomb') next = { ...current, items: addItem(current.items, 'bomb').items };
     if (action === 'pistol') next = { ...current, items: addItem(current.items, 'pistol').items };
     if (action === 'score') next = { ...current, score: (Number(current.score) || 0) + 100000 };
+    if (action === 'trophy') {
+      const score = Math.max(Number(current.score) || 0, TROPHY_TIERS[0].score);
+      const gained = pendingTrophies(score, current.awardedTrophies);
+      next = {
+        ...current,
+        score,
+        awardedTrophies: [...(current.awardedTrophies || []), ...gained.map((tier) => tier.id)],
+      };
+      if (gained.length) {
+        setTrophyCheer({ id: nextOverlayId(), tiers: gained });
+        reactMascot('clap', 1800);
+        playSound('trophy');
+        setTimeout(() => setTrophyCheer(null), 1800);
+      }
+    }
     sessionRef.current = next;
     setSession(next);
     setPieces(piecesFromGrid(next.fruits));
@@ -1413,6 +1377,7 @@ export default function GameApp() {
       setDebugOpen(false);
       runDrinkCycle(runRef.current);
     }
+    if (action === 'trophy') setDebugOpen(false);
   }
 
   detonateRef.current = detonateBomb;
@@ -1441,7 +1406,7 @@ export default function GameApp() {
 
   return (
     <div
-      className={`game-root ${settingsClassName(settings)}`.trim()}
+      className="game-root"
       style={{ '--kitchen-bg': `url(${kitchenBg})` }}
       onPointerDown={() => {
         unlockAudio();
@@ -1464,13 +1429,6 @@ export default function GameApp() {
             onCloseSettings={() => setHomeSettingsOpen(false)}
             onTest={startTest}
             onExit={handleExitGame}
-            settings={settings}
-            onChangeSettings={updateSettings}
-            onReplayTutorial={() => {
-              saveTutorialDone(false);
-              setTutorialIndex(0);
-              setHomeSettingsOpen(false);
-            }}
           />
         )}
         {screen === 'trophy' && (
@@ -1492,12 +1450,8 @@ export default function GameApp() {
             hint={hint}
             candidateKeys={candidateKeys}
             previewKeys={previewKeys}
-            preview={preview}
             aimPreview={aimPreview}
             clearBanner={clearBanner}
-            tutorialIndex={tutorialIndex}
-            onAdvanceTutorial={advanceTutorial}
-            onSkipTutorial={finishTutorial}
             popup={popup}
             busy={busy}
             bombMode={bombMode}
@@ -1548,13 +1502,6 @@ export default function GameApp() {
             onToggleDebug={() => setDebugOpen((value) => !value)}
             onDebugAction={applyDebug}
             debugTools={IS_DEV}
-            settings={settings}
-            onChangeSettings={updateSettings}
-            onReplayTutorial={() => {
-              saveTutorialDone(false);
-              setTutorialIndex(0);
-              setSettingsOpen(false);
-            }}
           />
         )}
         {screen === 'over' && session && (
@@ -1621,73 +1568,6 @@ function Mascot({ mood = 'idle', blink = false, pose = 'stand', drinkPhase = 'id
   );
 }
 
-function SettingsFields({ settings, onChangeSettings, onReplayTutorial, showTutorial }) {
-  return (
-    <div className="settings-fields">
-      <label className="setting-row">
-        音乐
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={settings.musicVolume}
-          onChange={(event) => onChangeSettings({ musicVolume: Number(event.target.value) })}
-        />
-      </label>
-      <label className="setting-row">
-        音效
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={settings.soundVolume}
-          onChange={(event) => onChangeSettings({ soundVolume: Number(event.target.value) })}
-        />
-      </label>
-      <label className="setting-check">
-        <input
-          type="checkbox"
-          checked={settings.largeText}
-          onChange={(event) => onChangeSettings({ largeText: event.target.checked })}
-        />
-        大字体
-      </label>
-      <label className="setting-check">
-        <input
-          type="checkbox"
-          checked={settings.highContrast}
-          onChange={(event) => onChangeSettings({ highContrast: event.target.checked })}
-        />
-        高对比
-      </label>
-      <label className="setting-check">
-        <input
-          type="checkbox"
-          checked={settings.reducedMotion}
-          onChange={(event) => onChangeSettings({ reducedMotion: event.target.checked })}
-        />
-        减少动画
-      </label>
-      <label className="setting-row">
-        动画速度
-        <select
-          value={settings.animationSpeed}
-          onChange={(event) => onChangeSettings({ animationSpeed: event.target.value })}
-        >
-          <option value="slow">慢</option>
-          <option value="standard">标准</option>
-          <option value="fast">快</option>
-        </select>
-      </label>
-      {showTutorial && (
-        <button type="button" className="btn ghost" onClick={onReplayTutorial}>再看教程</button>
-      )}
-    </div>
-  );
-}
-
 function MenuScreen({
   saveAvailable,
   mascotBlink,
@@ -1702,9 +1582,6 @@ function MenuScreen({
   onCloseSettings,
   onTest,
   onExit,
-  settings,
-  onChangeSettings,
-  onReplayTutorial,
 }) {
   return (
     <section className="kitchen-screen home-screen">
@@ -1752,12 +1629,6 @@ function MenuScreen({
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card">
             <h2>设置</h2>
-            <SettingsFields
-              settings={settings}
-              onChangeSettings={onChangeSettings}
-              onReplayTutorial={onReplayTutorial}
-              showTutorial
-            />
             <div className="menu-actions">
               <button type="button" className="btn accent" onClick={onTest}>测试模式</button>
               <button type="button" className="btn ghost" onClick={onExit}>退出游戏</button>
@@ -1836,12 +1707,8 @@ function PlayScreen({
   hint,
   candidateKeys,
   previewKeys,
-  preview,
   aimPreview,
   clearBanner,
-  tutorialIndex,
-  onAdvanceTutorial,
-  onSkipTutorial,
   popup,
   busy,
   bombMode,
@@ -1890,9 +1757,6 @@ function PlayScreen({
   onToggleDebug,
   onDebugAction,
   debugTools,
-  settings,
-  onChangeSettings,
-  onReplayTutorial,
 }) {
   const rows = session.mask.length;
   const cols = session.mask[0].length;
@@ -2085,12 +1949,6 @@ function PlayScreen({
             ))}
           </svg>
         )}
-        {moveFloat && !moveFloat.nearMoves && (
-          <div key={moveFloat.id} className="move-float">{moveFloat.text}</div>
-        )}
-      </div>
-
-      <div className="play-status" aria-live="polite">
         {clearBanner && (
           <div key={clearBanner.id} className="clear-banner">{clearBanner.text}</div>
         )}
@@ -2099,6 +1957,9 @@ function PlayScreen({
         )}
         {popup && (
           <div key={popup.id} className={`score-popup ${popup.kind}`} role="status">{popup.text}</div>
+        )}
+        {moveFloat && !moveFloat.nearMoves && (
+          <div key={moveFloat.id} className="move-float">{moveFloat.text}</div>
         )}
         {banner && (
           <div key={banner.id} className="board-banner">{banner.text}</div>
@@ -2226,6 +2087,18 @@ function PlayScreen({
       {debugOpen && debugStats && (
         <div className="debug-panel">
           <strong>调试</strong>
+          {debugTools && (
+            <div className="debug-actions">
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('juice')}>果汁差1</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('drink')}>喝一杯</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('moves')}>步数设为1</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('medkit')}>加医疗箱</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('bomb')}>加炸弹</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('pistol')}>加手枪</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('score')}>加10万分</button>
+              <button type="button" className="tool-btn" onClick={() => onDebugAction('trophy')}>发奖杯</button>
+            </div>
+          )}
           <span>合法三角 {debugStats.legalCount}</span>
           <span>最大覆盖 {debugStats.largestCover}</span>
           <span>当前最高分 {debugStats.bestScore}</span>
@@ -2240,17 +2113,6 @@ function PlayScreen({
           <span>果汁 {debugStats.juice} / {juiceCapacity()}，待喝 {debugStats.pending}</span>
           <span>步数 {debugStats.moves}，得分 {debugStats.score}</span>
           {debugStats.held && <span>调试改动不会写入玩家存档。</span>}
-          {debugTools && (
-            <div className="debug-actions">
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('juice')}>果汁差1</button>
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('drink')}>喝一杯</button>
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('moves')}>步数设为1</button>
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('medkit')}>加医疗箱</button>
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('bomb')}>加炸弹</button>
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('pistol')}>加手枪</button>
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('score')}>加10万分</button>
-            </div>
-          )}
           {IS_DEV && (
             <button type="button" className="btn small" onClick={onToggleDebug}>关闭调试</button>
           )}
@@ -2302,12 +2164,6 @@ function PlayScreen({
           <div className="modal-card">
             <h2>暂停</h2>
             <p>{testing ? '测试棋盘不会写入无尽模式的存档。' : debugStats?.held ? '调试改动不会写入玩家存档。' : '保存当前得分和棋盘后返回主菜单。'}</p>
-            <SettingsFields
-              settings={settings}
-              onChangeSettings={onChangeSettings}
-              onReplayTutorial={onReplayTutorial}
-              showTutorial={!testing}
-            />
             <div className="menu-actions">
               {!testing && (
                 <button type="button" className="btn primary" onClick={onSaveAndExit}>{debugStats?.held ? '返回主菜单' : '保存并退出'}</button>
@@ -2316,19 +2172,6 @@ function PlayScreen({
                 {testing ? '返回主菜单' : '继续游戏'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {tutorialIndex >= 0 && tutorialStep(tutorialIndex) && !testing && (
-        <div className="tutorial-card" role="dialog" aria-labelledby="tutorial-title">
-          <strong id="tutorial-title">{tutorialStep(tutorialIndex).title}</strong>
-          <p>{tutorialStep(tutorialIndex).text}</p>
-          <div className="menu-actions">
-            <button type="button" className="btn primary" onClick={onAdvanceTutorial}>
-              {nextTutorialIndex(tutorialIndex) >= 3 ? '开始玩' : '下一步'}
-            </button>
-            <button type="button" className="btn ghost" onClick={onSkipTutorial}>跳过教程</button>
           </div>
         </div>
       )}

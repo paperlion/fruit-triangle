@@ -25,6 +25,11 @@ Read this file before changing the fruit-triangle game.
 - The fruit set is apple, banana, kiwi, blueberry, grape, and orange. Coconut is removed. Peach is not restored. Older saves that contain peach or coconut replace those cells with a remaining fruit.
 - The orange stays a front-facing circular cross-section. Blueberries stay unclipped inside their cells.
 - Drink animation uses the large juicer glass, and the child's hands hold that glass.
+- Keep the play layout, original child display scale, and full test toolbar from before the later visual polish. Do not restore the polish layout that shrank the board.
+- A successful triangle clear starts immediately. Do not add back a forced 520ms preview wait.
+- Do not restore the extra player settings or the first-run tutorial.
+- Keep bomb and pistol drag range and their own animations.
+- A development build has a separate debug button that awards a trophy for testing. Debug action buttons and test toolbar buttons must stay visible and clickable.
 - Gameplay balance numbers stay unchanged unless a later confirmation changes them.
 - Achievements and cosmetic collections stay a design proposal until confirmed.
 

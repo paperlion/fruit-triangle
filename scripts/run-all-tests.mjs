@@ -4,6 +4,7 @@ const steps = [
   ['npm', ['test']],
   ['npm', ['run', 'simulate']],
   ['npm', ['run', 'build']],
+  ['npm', ['run', 'test:browser']],
   ['npm', ['run', 'export_game_context']],
 ];
 
