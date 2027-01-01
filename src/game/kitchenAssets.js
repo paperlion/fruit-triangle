@@ -26,7 +26,6 @@ import kiwiUrl from './assets/kitchen/fruit-kiwi.png';
 import blueberryUrl from './assets/kitchen/fruit-blueberry.png';
 import grapeUrl from './assets/kitchen/fruit-grape.png';
 import orangeUrl from './assets/kitchen/fruit-orange.png';
-import coconutUrl from './assets/kitchen/fruit-coconut.png';
 import magnifierUrl from './assets/kitchen/item-magnifier.png';
 import bombUrl from './assets/kitchen/item-bomb.png';
 import pistolUrl from './assets/kitchen/item-pistol.png';
@@ -42,7 +41,6 @@ export const FRUIT_ART = {
   blueberry: blueberryUrl,
   grape: grapeUrl,
   orange: orangeUrl,
-  coconut: coconutUrl,
 };
 
 export const ITEM_ART = {

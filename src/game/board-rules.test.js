@@ -28,8 +28,8 @@ test('endless starts on a full 10 by 10 board', () => {
   assert.equal('target' in session, false);
 });
 
-test('the fruit set includes the seven unlockable kinds', () => {
-  assert.deepEqual(FRUIT_TYPES, ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'coconut']);
+test('the fruit set includes the six unlockable kinds', () => {
+  assert.deepEqual(FRUIT_TYPES, ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange']);
 });
 
 test('axis-aligned and diagonal clears use side length and the diagonal multiplier', () => {

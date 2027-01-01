@@ -1262,11 +1262,6 @@ export default function GameApp() {
     if (action === 'bomb') next = { ...current, items: addItem(current.items, 'bomb').items };
     if (action === 'pistol') next = { ...current, items: addItem(current.items, 'pistol').items };
     if (action === 'score') next = { ...current, score: (Number(current.score) || 0) + 100000 };
-    if (action === 'coconut') {
-      const fruits = current.fruits.map((row) => row.slice());
-      fruits[0][0] = 'coconut';
-      next = { ...current, fruits, kinds: EndlessModeConfig.fruitUnlockOrder.slice() };
-    }
     sessionRef.current = next;
     setSession(next);
     setPieces(piecesFromGrid(next.fruits));
@@ -1967,7 +1962,6 @@ function PlayScreen({
               <button type="button" className="tool-btn" onClick={() => onDebugAction('bomb')}>加炸弹</button>
               <button type="button" className="tool-btn" onClick={() => onDebugAction('pistol')}>加手枪</button>
               <button type="button" className="tool-btn" onClick={() => onDebugAction('score')}>加10万分</button>
-              <button type="button" className="tool-btn" onClick={() => onDebugAction('coconut')}>放一颗椰子</button>
             </div>
           )}
           {IS_DEV && (

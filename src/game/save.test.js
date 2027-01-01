@@ -136,17 +136,22 @@ test('older saves above the cup capacity keep overflow and queue full cups', () 
   assert.equal(exact.pendingJuiceRewards, 1);
 });
 
-test('an older save that still says peach restores as coconut', () => {
+test('an older save that still says peach or coconut keeps a playable board', () => {
   globalThis.localStorage = memoryStorage();
   const legacy = sampleSession(800);
+  legacy.level = 6;
   legacy.fruits = legacy.fruits.map((row) => row.slice());
   legacy.fruits[0][0] = 'peach';
+  legacy.fruits[1][1] = 'coconut';
   legacy.kinds = ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'peach'];
   localStorage.setItem('fruit-triangle-save-v5', JSON.stringify(legacy));
   const loaded = loadSave();
-  assert.equal(loaded.fruits[0][0], 'coconut');
-  assert.deepEqual(loaded.kinds, ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange', 'coconut']);
+  assert.equal(loaded.fruits[0][0], 'orange');
+  assert.equal(loaded.fruits[1][1], 'orange');
+  assert.deepEqual(loaded.kinds, ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange']);
   const restored = sessionFromSave(loaded);
-  assert.equal(restored.fruits[0][0], 'coconut');
+  assert.equal(restored.fruits[0][0], 'orange');
   assert.equal(restored.fruits.flat().includes('peach'), false);
+  assert.equal(restored.fruits.flat().includes('coconut'), false);
+  assert.equal(restored.kinds.includes('coconut'), false);
 });

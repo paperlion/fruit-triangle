@@ -41,7 +41,8 @@ test('difficulty table uses triangle clears rather than score', () => {
   assert.equal(levelForClears(20).level, 2);
   assert.equal(levelForClears(140).iceTarget, 15);
   assert.deepEqual(kindsForLevel(1), ['apple', 'banana', 'kiwi', 'blueberry']);
-  assert.equal(kindsForLevel(8).length, 7);
+  assert.equal(kindsForLevel(8).length, 6);
+  assert.deepEqual(kindsForLevel(8), ['apple', 'banana', 'kiwi', 'blueberry', 'grape', 'orange']);
 });
 
 test('cached search matches the player clear rule and finds a best score', () => {
