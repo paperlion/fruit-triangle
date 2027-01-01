@@ -78,7 +78,7 @@ These are observed problems or unverified visuals. They are not game rules.
 
 - The blueberry and the circular orange cross-section stay from the previous revision. A person should still approve those board drawings.
 - The spout mouth sits over the glass center on 430×900, 430×700, and 390×700. A person should still watch a pour after the juicer appliance layout.
-- Drink grip reaches for the table glass. Pickup, sip, satisfied hold, and return keep the large juicer glass in the child's hands. The sip, satisfied hold, and return were redrawn so the fingers wrap the glass. A person should still watch the motion and approve the wrap, including the short screens.
+- Drink grip reaches for the table glass. Pickup, sip, satisfied hold, and return keep the large juicer glass in the child's hands. The sip, satisfied hold, and return were redrawn so the fingers wrap the glass with gaps between them, and the return keeps the empty glass in the hands. A person should still watch the motion and approve the wrap, including the short screens.
 - The held drink glass is painted with the child, so its outline is close to the table glass and not a frame-by-frame copy of `glass-cup.png`. A person should still approve that handoff.
 - Bomb and pistol drag previews now show count and score from the real item calculation. A person should still confirm the explosion and shot feel.
 - Trophy metals, tutorial placement, and senior-player settings need a human look on a phone-sized screen.
@@ -92,14 +92,14 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Recent changes
 
+4f0a86a Separate the drink fingers and keep the empty glass in the return hold.
+fee34cb Refresh GAME_CONTEXT.md after the drink wrap redraw.
 4e56c03 Redraw drink wraps and keep the empty glass in the return hold.
 6e4861e Redraw the drink grip and lower the sip liquid line.
 ba2e3be Polish the kitchen visuals and hold the large drink glass.
 3ae4849 Redraw the orange as a circular cross-section.
 29ed377 Show full blueberries, round oranges, and remove coconut.
 1837bd1 Merge pull request #1 from paperlion/cursor/import-fruit-triangle-game-aba2
-d505f81 Restore the large juicer glass through the drink sequence.
-c88d541 Refresh GAME_CONTEXT.md after the fruit and drink art commit.
 
 ## Test coverage
 
