@@ -22,7 +22,7 @@ Read this file before changing the fruit-triangle game.
 - When moves hit zero, a remaining medkit releases on its own and restores 10 moves.
 - Bomb and pistol cost no move.
 - Grapes stay in the fruit set and appear after the early fruit set.
-- The seventh fruit is coconut. Older saves that still say peach load as coconut.
+- The fruit set is apple, banana, kiwi, blueberry, grape, and orange. Coconut is removed. Peach is not restored. Older saves that contain peach or coconut replace those cells with a remaining fruit.
 
 ## Commands
 

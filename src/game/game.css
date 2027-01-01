@@ -328,8 +328,6 @@ h1 {
 .fruit-piece.fruit-orange { background: #f8e0c4; }
 .cell.fruit.fruit-grape,
 .fruit-piece.fruit-grape { background: #e6d8f0; }
-.cell.fruit.fruit-coconut,
-.fruit-piece.fruit-coconut { background: #f3ead8; }
 
 .cell.fruit.selected {
   box-shadow: none;

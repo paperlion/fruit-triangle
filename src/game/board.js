@@ -16,7 +16,6 @@ export const FRUIT_LABEL = {
   blueberry: '蓝莓',
   grape: '紫葡萄',
   orange: '橙子',
-  coconut: '椰子',
 };
 
 export const BOARD_SIZE = EndlessModeConfig.boardSize;

@@ -17,8 +17,8 @@ Confirmed rules for the current game. Implementation status and open questions a
 - Endless mode starts with 30 moves.
 - A successful triangle clear costs 1 move. Refunds: 3–14 clears refund 0, 15–24 refund 1, 25–39 refund 2, 40 or more refund 3.
 - Ordinary refunds do not raise moves above 30. A medkit may raise moves above 30, and a later ordinary refund does not clamp that surplus back to 30.
-- Difficulty follows successful triangle clears, not score. Fruit kinds start at 4 and rise to 7. A newly unlocked kind enters only through later refills.
-- Unlock order: apple, banana, kiwi, blueberry, grape, orange, coconut.
+- Difficulty follows successful triangle clears, not score. Fruit kinds start at 4 and rise to 6. A newly unlocked kind enters only through later refills.
+- Unlock order: apple, banana, kiwi, blueberry, grape, orange. There is no seventh fruit.
 - Grapes unlock at level 2, after 20 triangle clears. The unlock clear still refills with the previous kinds, so the first grapes appear on a later refill.
 - Ice targets rise with level. Ice is a single layer and does not immediately refreeze a cell that was just thawed.
 - If the board has no legal triangle, bomb, pistol, or medkit may rescue. If none can be used, auto-shuffle costs 3 moves. If that cost cannot be paid, the run ends.
@@ -48,7 +48,7 @@ Confirmed rules for the current game. Implementation status and open questions a
 - Each tier is awarded at most once per game. Totals accumulate. Reload or re-entry does not award the same game twice.
 - Saves keep the run, juice, pending drink rewards, items, and trophies. Continue does not grant the same cup reward again.
 - An older save above capacity turns each full cup into a pending reward and keeps the leftover juice.
-- An older save that still says peach restores as coconut.
+- An older save that still contains peach or coconut replaces those cells with a remaining fruit from that save's level, and drops peach and coconut from the unlock list. Peach is not restored, and no replacement fruit is added.
 
 ### Test mode and debug
 
@@ -66,17 +66,17 @@ These older prompt lines are not current rules:
 - Medkit adds 5 moves.
 - A moves-exhausted prompt that waits for the player to tap the medkit.
 - Bomb or pistol costs 1 move, or cannot be used at 0 moves because of that cost.
-- The seventh fruit is peach, watermelon, or lemon.
+- The seventh fruit is peach, watermelon, lemon, or coconut.
 - Shuffle is a player item.
 - Juice is visual only and does not change score.
 
 ## Implementation status
 
 - The confirmed rules above are implemented in config, save restore, and the play UI.
-- Coconut art, the coconut label, and peach save migration are part of this revision.
-- The debug panel can set juice, queue a drink, set moves to 1, add items, add score, and place one coconut. Those actions do not write the player save.
+- Blueberries stay fully visible inside their cells. The orange is a round whole fruit. Coconut is removed.
+- The debug panel can set juice, queue a drink, set moves to 1, add items, and add score. Those actions do not write the player save.
 
 ## Open questions
 
 - None held open after the later confirmed drink, medkit, and item-cost rules.
-- Visual approval of coconut art, spout alignment, and drink animation still needs a human look. That is a check, not an open rule conflict.
+- Visual approval of the blueberry and round orange, spout alignment, and drink animation still needs a human look. That is a check, not an open rule conflict.
