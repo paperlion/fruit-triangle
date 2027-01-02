@@ -3,6 +3,8 @@ package com.paperlion.fruittriangle;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -13,12 +15,17 @@ import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private boolean pageLoaded;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         webView = new WebView(this);
+        webView.setLayoutParams(new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
@@ -34,6 +41,7 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setTextZoom(100);
 
         WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -46,7 +54,26 @@ public class MainActivity extends Activity {
             }
         });
         webView.addJavascriptInterface(new NativeBridge(), "FruitTriangleNative");
-        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+        loadWhenSized();
+    }
+
+    private void loadWhenSized() {
+        if (webView == null || pageLoaded) return;
+        if (webView.getWidth() > 0 && webView.getHeight() > 0) {
+            pageLoaded = true;
+            webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+            return;
+        }
+        webView.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                if (webView == null || pageLoaded) return;
+                if (webView.getWidth() <= 0 || webView.getHeight() <= 0) return;
+                pageLoaded = true;
+                webView.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+            }
+        });
     }
 
     @Override

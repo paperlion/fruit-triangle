@@ -26,6 +26,7 @@ Read this file before changing the fruit-triangle game.
 - The orange stays a front-facing circular cross-section. Blueberries stay unclipped inside their cells.
 - Drink animation uses the large juicer glass, and the child's hands hold that glass.
 - Keep the play layout, original child display scale, and full test toolbar from before the later visual polish. Do not restore the polish layout that shrank the board.
+- The 10×10 board has layout priority. The board and every cell stay square. Size the board from the available play viewport. Scale the top bar and item bar as needed. The juicer area uses leftover space and must not squash the board. The juicer, child, and glass share one logical stage and scale together. The glass stays under the spout.
 - A successful triangle clear starts immediately. Do not add back a forced 520ms preview wait.
 - Do not restore the extra player settings or the first-run tutorial.
 - Keep bomb and pistol drag range and their own animations.

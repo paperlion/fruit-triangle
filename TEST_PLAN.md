@@ -7,7 +7,9 @@
 - `npm run simulate_balance` plays at least 10000 fixed-seed games and writes a balance report. It does not change balance numbers.
 - `npm run build` builds the production bundle.
 - `npm run test:browser` opens a development build at 430×900, 430×700, and 390×700. It fails if required buttons are missing, covered, outside the viewport, or not clickable; if a valid triangle waits before the clear starts; if a clear, bomb, or pistol animation does not finish; or if the board jumps in size. It also checks the full test toolbar, the debug action buttons, and the trophy test button.
-- `npm run run_all_tests` runs test, simulate, build, browser regression, and `export_game_context`.
+- `npm test` also covers square board sizing from the smaller available side.
+- `npm run test:layout` opens a development build at 320×568, 360×640, 360×800, 393×873, 412×915, and 430×932, with DPR 1/2/3, larger font, a simulated missing `aspect-ratio`, and a zoomed page. It fails if the board is not square, if any of the 100 cells is missing or overlapping, if item buttons cannot be clicked, if a mapped triangle or bomb drag misses the board, if the pour mouth is not over the glass, or if the page scrolls or clips the HUD, child, juicer, or glass.
+- `npm run run_all_tests` runs test, simulate, build, browser regression, layout compatibility, and `export_game_context`.
 - `npm test` also covers the development/test/release debug-tool flags.
 - `npm run android:pipeline` builds the release and test web bundles, checks that a release preview hides the debug panel and test entry, checks that a test preview keeps them, checks save and restore on the preview, and packages the Android APK and AAB when the SDK and signing files are present. It records `adb devices`. It does not treat a missing phone as a device pass.
 

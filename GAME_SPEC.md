@@ -94,6 +94,7 @@ These older prompt lines are not current rules:
 - Blueberries stay fully visible inside their cells. The orange is a front-facing circular cross-section. Coconut is removed.
 - Clear previews, drink animation, bomb and pistol aim previews, trophy award, and the trophy room are in the current UI.
 - The play layout and full test toolbar match the layout from before the later visual polish. The child at the bottom keeps the original display scale.
+- The 10×10 board stays square and keeps layout priority. Board size follows the available play viewport. The juicer, child, and glass scale together in leftover space.
 - The debug panel can set juice, queue a drink, set moves to 1, add items, add score, and award a trophy for testing. Those actions do not write the player save.
 - A release build hides the debug panel and the test-mode entry. The separate test APK keeps them.
 

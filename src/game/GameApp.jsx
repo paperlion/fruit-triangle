@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   FRUIT_LABEL,
   FRUIT_TYPES,
@@ -79,6 +79,7 @@ import {
   previewPistol,
   previewTriangle,
 } from './preview.js';
+import { applyPlayLayout } from './viewport.js';
 import { clearFeedbackTier, shouldShowClearBanner } from './feedback.js';
 import { playSound, startMusic, unlockAudio } from './audio.js';
 import { idleEmotion, nextEmotion } from './emotion.js';
@@ -1835,6 +1836,12 @@ function PlayScreen({
   const lowMoves = !testing && session.moves <= EndlessModeConfig.lowMovesWarning;
   const gathering = phase === 'gather' || phase === 'blend' || phase === 'pour';
 
+  useLayoutEffect(() => {
+    applyPlayLayout();
+    const frame = requestAnimationFrame(() => applyPlayLayout());
+    return () => cancelAnimationFrame(frame);
+  });
+
   return (
     <section className={`play-panel kitchen-play${testing ? ' testing' : ''}`} data-drink-phase={drinkPhase}>
       <div className="juicer-machine">
@@ -2091,6 +2098,7 @@ function PlayScreen({
       </div>
 
       <div className={`juice-station${juicePhase === 'blend' ? ' running' : ''}${cupReplacing ? ' replacing' : ''}${drinkPhase !== 'idle' ? ` drinking drink-${drinkPhase}` : ''}${drinkHoldSrc(drinkPhase, juiceFill) ? ' holding-glass' : ''}`}>
+        <div className="juice-stage">
         <Mascot mood={mascotMood} blink={mascotBlink} pose="lean" drinkPhase={drinkPhase} juiceFill={juiceFill} className="play-child" />
         <img className="juicer-body" src={juicerUrl} alt="" draggable="false" />
         <div className="spout-cup">
@@ -2110,6 +2118,7 @@ function PlayScreen({
             </div>
             <img className="cup-art" src={cupUrl} alt="" draggable="false" />
           </div>
+        </div>
         </div>
       </div>
       </div>

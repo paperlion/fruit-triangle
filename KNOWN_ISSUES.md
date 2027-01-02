@@ -4,7 +4,9 @@ These are observed problems or unverified visuals. They are not game rules.
 
 ## Release candidate, not ready for release
 
+- A phone screenshot showed a blank 10×10 board on the installed release APK. Browser checks of the sized-board layout passed. The user's Xiaomi WebView, MIUI large text, elder mode, display zoom, and real-device play were not rechecked here.
 - No Xiaomi phone was connected on the packaging machine. Real-device install, one-hour stability, FPS on device, and watched animations on device were not run.
+- An API 34 emulator was present without `/dev/kvm`. Screencaps returned a black frame and `mCurrentFocus=null` after System UI ANRs. That emulator run is not a WebView pass.
 - Human visual acceptance of fruit drawings, drink wrap, spout alignment, and trophy metals is still required.
 - Image, music, and sound assets have no license record in the repository. Authorization is not claimed.
 
