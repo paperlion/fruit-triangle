@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Published the signed Android APK to GitHub Releases as `fruit-triangle.apk`, with a fixed latest download URL. Added GitHub Actions so later `v*` tags can rebuild and upload that APK. Gameplay rules were not changed.
 - Sized the 10×10 board from the measured play viewport so the board and every cell stay square. The juicer, child, and glass share one scaled stage in leftover space. Older WebView builds get explicit board width and height, plus a CSS fallback when `aspect-ratio` is missing.
 - Scaled the top bar on very narrow phones so score and remaining moves stay inside the play area.
 - Delayed Android WebView page load until the view has a non-zero size, set matching layout params, and locked text zoom at 100.

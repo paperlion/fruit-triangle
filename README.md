@@ -4,6 +4,22 @@
 
 规则正文在 `GAME_SPEC.md`。界面约定在 `UI_SPEC.md`。改游戏前先读 `AGENTS.md`。
 
+## 手机安装
+
+最新 Android 安装包固定地址：
+
+https://github.com/paperlion/fruit-triangle/releases/latest/download/fruit-triangle.apk
+
+文件名是 `fruit-triangle.apk`。应用名是「水果三角乐」，包名是 `com.paperlion.fruittriangle`。
+
+1. 用手机打开上面的地址，下载 `fruit-triangle.apk`。
+2. 如果系统提示，允许该来源安装应用。小米 / HyperOS 还可能要在安全设置里允许安装未知应用。
+3. 打开下载好的安装包并安装。
+4. 安装完成后打开「水果三角乐」。游戏文件在安装包内，可离线游玩。
+5. 以后升级时，继续安装同一包名、同一签名的正式包，本地存档才能保留。
+
+包装下限是 Android 8.0（API 26）。这不是已经测过的机型名单。发布时没有连接手机，棋盘修复后也没有重新测试小米 WebView 游玩。
+
 ## 运行
 
 ```bash
@@ -41,6 +57,8 @@ npm run preview
 ```bash
 npm run android:pipeline
 ```
+
+之后的 `v*` 标签会由 GitHub Actions 构建签名 APK，并上传为同名资源 `fruit-triangle.apk`。仓库需要这些 Actions secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。密钥和密码不能写进仓库。每次新包装都要把 `versionCode` 调高，并继续使用同一签名，手机才能覆盖安装并保留存档。
 
 ## 测试
 
