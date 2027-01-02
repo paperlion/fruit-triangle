@@ -8,6 +8,7 @@ Confirmed presentation rules. Bugs and unverified visuals belong in `KNOWN_ISSUE
 - Home, play, pause, settings, new-game confirm, game over, trophy award, and the trophy room share the kitchen scene, palette, lighting, outlines, and the same child.
 - Play layout, top to bottom: score and remaining moves, the 10×10 board, four item buttons, juice spout, glass cup, and the child beside the cup.
 - The play board keeps the size from before the later visual polish. Score popups, clear banners, and aim previews overlay the board and do not reserve a layout slot that shrinks the board.
+- The 10×10 board has layout priority. The board and every cell stay square. Board size comes from the available play viewport. The top bar and item bar may scale. The juicer area uses leftover space and does not squash the board. The juicer, child, and glass share one logical stage and scale together. The glass stays under the spout.
 - The child at the bottom of the play screen keeps the original display scale, including during the drink.
 - The juicer is a cartoon appliance. The board sits in the fruit container. Item buttons read as appliance controls. The spout sits over the glass center.
 - The glass has visible thickness and a liquid surface. The cup level follows cleared fruit / 200. The cup shows no progress number.
@@ -22,16 +23,19 @@ Confirmed presentation rules. Bugs and unverified visuals belong in `KNOWN_ISSUE
 - Bomb and pistol keep click, drag preview, and their own animations. Bomb uses fuse, range highlight, and explosion. Pistol uses crosshair, same-kind highlight, and the shot animation.
 - Medkit shows a heal wash and a floating `+10步`.
 - Trophy room is a wooden cabinet with bronze, silver, and gold, their counts, and unlock conditions for unearned trophies. The three metals look metallic.
-- Settings open test mode and exit. They do not include volume sliders, large text, high contrast, animation speed, reduced motion, or tutorial replay.
+- Settings open test mode and exit in a development build and in the separate test APK. They do not include volume sliders, large text, high contrast, animation speed, reduced motion, or tutorial replay.
+- A release build hides the test-mode entry. Settings then keep exit and return.
 - There is no first-run tutorial.
 - Test mode shows the full test toolbar, with every tool button visible and usable.
-- A development build may show the debug panel. Production play does not. Debug action buttons, including the trophy test button, stay visible and clickable. The debug panel does not hide those buttons under a tutorial card or below an un-scrolled fold.
+- A development build and the separate test APK may show the debug panel. A release build does not. Debug action buttons, including the trophy test button, stay visible and clickable. The debug panel does not hide those buttons under a tutorial card or below an un-scrolled fold.
 
 ## Implementation status
 
 - Kitchen layout, fruit cells, trophy room, drink sequence, item animations, and previews are in the current UI.
 - This revision keeps the circular orange cross-section, the unclipped blueberry, the shared spout/glass anchor, and the large juicer glass through the drink.
 - The restored play layout, original child scale, and full test toolbar are in the current UI.
+- The play board is sized from the available viewport, stays square, and keeps a CSS and JavaScript fallback for older WebView builds.
+- A release build hides the debug panel and the test-mode entry. The separate test APK keeps them.
 
 ## Open questions
 

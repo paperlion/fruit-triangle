@@ -82,12 +82,12 @@ ${trophyLines}
 ## UI layout
 
 - Phone portrait kitchen layout: score, moves, board, four item buttons, spout, glass, child.
-- The play board uses the pre-polish size. The child at the bottom keeps the original display scale.
-- Home: continue when a save exists, new game, trophy room, settings. Test mode is under settings. Settings do not include volume, large text, high contrast, animation speed, reduced motion, or tutorial replay.
+- The play board uses the pre-polish size, stays square, and is sized from the available viewport. The child at the bottom keeps the original display scale.
+- Home: continue when a save exists, new game, trophy room, settings. In a development build and in the test APK, test mode is under settings. A release build hides the test-mode entry. Settings do not include volume, large text, high contrast, animation speed, reduced motion, or tutorial replay.
 - There is no first-run tutorial.
 - A successful triangle clear starts immediately. There is no forced 520ms preview wait.
 - Test mode shows the full test toolbar.
-- Dev builds show a debug panel. Debug changes do not write the player save. The debug panel includes a trophy test button.
+- Dev builds and the test APK show a debug panel. A release build does not. Debug changes do not write the player save. The debug panel includes a trophy test button.
 
 ## Implemented vs unimplemented
 
@@ -111,7 +111,9 @@ ${recent}
 - \`npm run simulate\`: endless simulation
 - \`npm run build\`: production build
 - \`npm run test:browser\`: development-build checks that buttons are visible and clickable, animations complete, and the board does not jump in size
-- \`npm run run_all_tests\`: test, simulate, build, browser regression, and context export
+- \`npm run test:layout\`: square board, 100 cells, clickable items, pour alignment, and no unexpected overflow at the required phone CSS viewports
+- \`npm run run_all_tests\`: test, simulate, build, browser regression, layout compatibility, and context export
+- \`npm run android:pipeline\`: release and test web checks plus Android APK/AAB packaging when the SDK and signing files are present
 - Browser checks are listed in TEST_PLAN.md and are not marked passed unless the running game was watched.
 
 ## Open conflicts

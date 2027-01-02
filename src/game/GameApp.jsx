@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   FRUIT_LABEL,
   FRUIT_TYPES,
@@ -79,9 +79,11 @@ import {
   previewPistol,
   previewTriangle,
 } from './preview.js';
+import { applyPlayLayout } from './viewport.js';
 import { clearFeedbackTier, shouldShowClearBanner } from './feedback.js';
 import { playSound, startMusic, unlockAudio } from './audio.js';
 import { idleEmotion, nextEmotion } from './emotion.js';
+import { SHOW_DEBUG_TOOLS, SHOW_TEST_ENTRY } from './buildFlags.js';
 
 const SLICE_MS = 640;
 const GATHER_MS = 240;
@@ -102,7 +104,7 @@ const EXPLODE_MS = 920;
 const DRAG_THRESHOLD = 8;
 const LEVEL_MS = 1200;
 const FLY_MS = 700;
-const IS_DEV = Boolean(import.meta.env?.DEV);
+const IS_DEV = SHOW_DEBUG_TOOLS;
 
 function wait(timerRef, ms) {
   return new Promise((resolve) => {
@@ -249,6 +251,48 @@ export default function GameApp() {
       applyEmotion('low-moves', 2400);
     }
   }, [screen, session, mascotMood]);
+
+  useEffect(() => {
+    if (screen !== 'play' || !session || session.mode !== 'endless' || session.gameOver) return;
+    if (debugHoldSave.current) return;
+    writeSave(cloneSession(session));
+    setSaveAvailable(true);
+  }, [screen, session]);
+
+  useEffect(() => {
+    function persistNow() {
+      persistEndlessSave();
+    }
+    function onHide() {
+      if (document.visibilityState === 'hidden') persistNow();
+    }
+    function onBack() {
+      persistNow();
+      if (homeSettingsOpen) {
+        setHomeSettingsOpen(false);
+        return;
+      }
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      if (screen === 'trophy' || screen === 'over' || screen === 'exited') {
+        goMenu();
+        return;
+      }
+      if (screen === 'play') setSettingsOpen(true);
+    }
+    window.addEventListener('pagehide', persistNow);
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('fruit-triangle-persist', persistNow);
+    window.addEventListener('fruit-triangle-back', onBack);
+    return () => {
+      window.removeEventListener('pagehide', persistNow);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('fruit-triangle-persist', persistNow);
+      window.removeEventListener('fruit-triangle-back', onBack);
+    };
+  }, [screen, settingsOpen, homeSettingsOpen]);
 
   useEffect(() => {
     function onMove(event) {
@@ -864,7 +908,21 @@ export default function GameApp() {
     openSession(sessionFromSave(save, { releaseMedkit: false }));
   }
 
+  function persistEndlessSave() {
+    const current = sessionRef.current;
+    if (!current || current.mode !== 'endless' || current.gameOver) return;
+    if (debugHoldSave.current) return;
+    writeSave(cloneSession(current));
+    setSaveAvailable(true);
+  }
+
   function handleExitGame() {
+    persistEndlessSave();
+    const nativeExit = window.FruitTriangleNative?.exitApp;
+    if (typeof nativeExit === 'function') {
+      nativeExit.call(window.FruitTriangleNative);
+      return;
+    }
     setScreen('exited');
     window.close();
   }
@@ -1429,6 +1487,7 @@ export default function GameApp() {
             onCloseSettings={() => setHomeSettingsOpen(false)}
             onTest={startTest}
             onExit={handleExitGame}
+            showTestEntry={SHOW_TEST_ENTRY}
           />
         )}
         {screen === 'trophy' && (
@@ -1582,6 +1641,7 @@ function MenuScreen({
   onCloseSettings,
   onTest,
   onExit,
+  showTestEntry,
 }) {
   return (
     <section className="kitchen-screen home-screen">
@@ -1630,7 +1690,9 @@ function MenuScreen({
           <div className="modal-card">
             <h2>设置</h2>
             <div className="menu-actions">
-              <button type="button" className="btn accent" onClick={onTest}>测试模式</button>
+              {showTestEntry && (
+                <button type="button" className="btn accent" onClick={onTest}>测试模式</button>
+              )}
               <button type="button" className="btn ghost" onClick={onExit}>退出游戏</button>
               <button type="button" className="btn primary" onClick={onCloseSettings}>返回</button>
             </div>
@@ -1773,6 +1835,12 @@ function PlayScreen({
   const shooting = phase === 'shoot' || pistolMode === 'shooting';
   const lowMoves = !testing && session.moves <= EndlessModeConfig.lowMovesWarning;
   const gathering = phase === 'gather' || phase === 'blend' || phase === 'pour';
+
+  useLayoutEffect(() => {
+    applyPlayLayout();
+    const frame = requestAnimationFrame(() => applyPlayLayout());
+    return () => cancelAnimationFrame(frame);
+  });
 
   return (
     <section className={`play-panel kitchen-play${testing ? ' testing' : ''}`} data-drink-phase={drinkPhase}>
@@ -2030,6 +2098,7 @@ function PlayScreen({
       </div>
 
       <div className={`juice-station${juicePhase === 'blend' ? ' running' : ''}${cupReplacing ? ' replacing' : ''}${drinkPhase !== 'idle' ? ` drinking drink-${drinkPhase}` : ''}${drinkHoldSrc(drinkPhase, juiceFill) ? ' holding-glass' : ''}`}>
+        <div className="juice-stage">
         <Mascot mood={mascotMood} blink={mascotBlink} pose="lean" drinkPhase={drinkPhase} juiceFill={juiceFill} className="play-child" />
         <img className="juicer-body" src={juicerUrl} alt="" draggable="false" />
         <div className="spout-cup">
@@ -2049,6 +2118,7 @@ function PlayScreen({
             </div>
             <img className="cup-art" src={cupUrl} alt="" draggable="false" />
           </div>
+        </div>
         </div>
       </div>
       </div>

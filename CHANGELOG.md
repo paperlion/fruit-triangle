@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Sized the 10×10 board from the measured play viewport so the board and every cell stay square. The juicer, child, and glass share one scaled stage in leftover space. Older WebView builds get explicit board width and height, plus a CSS fallback when `aspect-ratio` is missing.
+- Scaled the top bar on very narrow phones so score and remaining moves stay inside the play area.
+- Delayed Android WebView page load until the view has a non-zero size, set matching layout params, and locked text zoom at 100.
+- Added an Android WebView wrapper, a release APK and AAB path, and a separate test APK that keeps debug tools.
+- Hid the debug panel, test-mode entry, and development logs in the release build. The test APK still shows 测试模式, 调试, and 发奖杯.
+- Saved the endless run during play and when the app is paused or closed, so continue can restore it.
+- Added viewport-height fallbacks for older WebView versions that do not support `dvh`.
 - Restored the play layout, original child display scale, and full test toolbar from before the later visual polish. The circular orange, unclipped blueberry, and large-glass drink art stay.
 - Removed the forced 520ms preview wait. A successful triangle clear starts immediately.
 - Removed the extra player settings and the first-run tutorial.

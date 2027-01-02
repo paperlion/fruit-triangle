@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FruitTriangle" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:statusBarColor">#F3D7B0</item>
+        <item name="android:navigationBarColor">#F3D7B0</item>
+    </style>
+    <style name="Theme.FruitTriangle.Splash" parent="Theme.FruitTriangle">
+        <item name="android:windowBackground">@drawable/splash</item>
+    </style>
+</resources>
