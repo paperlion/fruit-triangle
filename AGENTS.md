@@ -30,6 +30,7 @@ Read this file before changing the fruit-triangle game.
 - Do not restore the extra player settings or the first-run tutorial.
 - Keep bomb and pistol drag range and their own animations.
 - A development build has a separate debug button that awards a trophy for testing. Debug action buttons and test toolbar buttons must stay visible and clickable.
+- A release build hides the debug panel, the test-mode entry, and development logs. The separate test APK may keep those tools, including 发奖杯.
 - Gameplay balance numbers stay unchanged unless a later confirmation changes them.
 - Achievements and cosmetic collections stay a design proposal until confirmed.
 
@@ -42,4 +43,5 @@ npm test
 npm run build
 npm run run_all_tests
 npm run export_game_context
+npm run android:pipeline
 ```

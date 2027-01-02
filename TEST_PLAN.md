@@ -8,6 +8,8 @@
 - `npm run build` builds the production bundle.
 - `npm run test:browser` opens a development build at 430×900, 430×700, and 390×700. It fails if required buttons are missing, covered, outside the viewport, or not clickable; if a valid triangle waits before the clear starts; if a clear, bomb, or pistol animation does not finish; or if the board jumps in size. It also checks the full test toolbar, the debug action buttons, and the trophy test button.
 - `npm run run_all_tests` runs test, simulate, build, browser regression, and `export_game_context`.
+- `npm test` also covers the development/test/release debug-tool flags.
+- `npm run android:pipeline` builds the release and test web bundles, checks that a release preview hides the debug panel and test entry, checks that a test preview keeps them, checks save and restore on the preview, and packages the Android APK and AAB when the SDK and signing files are present. It records `adb devices`. It does not treat a missing phone as a device pass.
 
 ## Browser checks
 
@@ -25,7 +27,8 @@ Watch the running game. Do not mark a check passed from code alone.
 - Pour leaves the spout and enters the glass, with the spout over the glass center.
 - A finished drink shows +5000. An item flies in only when one is awarded.
 - Medkit auto-release at 0 moves ends with restored moves and a lower medkit count.
-- Settings open test mode and exit. Volume sliders, large text, high contrast, animation speed, reduced motion, and tutorial replay are absent.
+- Settings open test mode and exit in a development build and in the test APK. A release build hides the test-mode entry. Volume sliders, large text, high contrast, animation speed, reduced motion, and tutorial replay are absent.
+- After an endless run, continue restores the board, juice, items, and score, including after a reload.
 - There is no first-run tutorial card.
 - Trophy award does not cover the board for long. Trophy room shows the wood cabinet and metallic bronze, silver, and gold.
 - Dev debug panel can set up juice, drink, moves, items, score, and a test trophy without changing the stored endless save. Debug action buttons stay visible and clickable without a tutorial cover, including at 430×700 and 390×700.

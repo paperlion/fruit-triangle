@@ -2,6 +2,12 @@
 
 These are observed problems or unverified visuals. They are not game rules.
 
+## Release candidate, not ready for release
+
+- No Xiaomi phone was connected on the packaging machine. Real-device install, one-hour stability, FPS on device, and watched animations on device were not run.
+- Human visual acceptance of fruit drawings, drink wrap, spout alignment, and trophy metals is still required.
+- Image, music, and sound assets have no license record in the repository. Authorization is not claimed.
+
 ## Needs a human check
 
 - The blueberry and the circular orange cross-section stay from the previous revision. A person should still approve those board drawings.

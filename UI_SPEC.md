@@ -22,16 +22,18 @@ Confirmed presentation rules. Bugs and unverified visuals belong in `KNOWN_ISSUE
 - Bomb and pistol keep click, drag preview, and their own animations. Bomb uses fuse, range highlight, and explosion. Pistol uses crosshair, same-kind highlight, and the shot animation.
 - Medkit shows a heal wash and a floating `+10步`.
 - Trophy room is a wooden cabinet with bronze, silver, and gold, their counts, and unlock conditions for unearned trophies. The three metals look metallic.
-- Settings open test mode and exit. They do not include volume sliders, large text, high contrast, animation speed, reduced motion, or tutorial replay.
+- Settings open test mode and exit in a development build and in the separate test APK. They do not include volume sliders, large text, high contrast, animation speed, reduced motion, or tutorial replay.
+- A release build hides the test-mode entry. Settings then keep exit and return.
 - There is no first-run tutorial.
 - Test mode shows the full test toolbar, with every tool button visible and usable.
-- A development build may show the debug panel. Production play does not. Debug action buttons, including the trophy test button, stay visible and clickable. The debug panel does not hide those buttons under a tutorial card or below an un-scrolled fold.
+- A development build and the separate test APK may show the debug panel. A release build does not. Debug action buttons, including the trophy test button, stay visible and clickable. The debug panel does not hide those buttons under a tutorial card or below an un-scrolled fold.
 
 ## Implementation status
 
 - Kitchen layout, fruit cells, trophy room, drink sequence, item animations, and previews are in the current UI.
 - This revision keeps the circular orange cross-section, the unclipped blueberry, the shared spout/glass anchor, and the large juicer glass through the drink.
 - The restored play layout, original child scale, and full test toolbar are in the current UI.
+- A release build hides the debug panel and the test-mode entry. The separate test APK keeps them.
 
 ## Open questions
 

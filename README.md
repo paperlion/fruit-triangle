@@ -32,6 +32,16 @@ npm run build
 npm run preview
 ```
 
+## Android
+
+包装使用现有网页构建，外加一层 WebView。正式包隐藏调试面板、测试模式入口和开发日志。另有测试 APK，保留调试工具，包括「发奖杯」。
+
+签名文件不进仓库。需要 Android SDK，以及项目库里的签名材料。
+
+```bash
+npm run android:pipeline
+```
+
 ## 测试
 
 ```bash

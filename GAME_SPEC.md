@@ -49,16 +49,18 @@ Confirmed rules for the current game. Implementation status and open questions a
 - Bronze unlocks at 100,000 in one game, silver at 1,000,000, gold at 10,000,000.
 - Each tier is awarded at most once per game. Totals accumulate. Reload or re-entry does not award the same game twice.
 - Saves keep the run, juice, pending drink rewards, items, and trophies. Continue does not grant the same cup reward again.
+- An endless run is written to the save while it is in play, and again when the app is paused, backgrounded, or closed. Continue restores that save. Debug changes still do not write the player save.
 - An older save above capacity turns each full cup into a pending reward and keeps the leftover juice.
 - An older save that still contains peach or coconut replaces those cells with a remaining fruit from that save's level, and drops peach and coconut from the unlock list. Peach is not restored, and no replacement fruit is added.
 - The endless run is saved separately from other local flags. Extra player settings and tutorial completion are not current rules.
 
 ### Test mode and debug
 
-- Test mode is opened from home 设置, then 测试模式. Test boards are not written to the endless save.
+- Test mode is opened from home 设置, then 测试模式, in a development build and in the separate test APK. Test boards are not written to the endless save.
 - Test mode shows the full test toolbar: edit/play, freeze row, fruit tools, ice, thaw, and item inserts.
-- The debug panel is available only in a development build. Its changes stay in the current session and do not write the player save or trophy records.
-- A development build has a separate debug button that awards a trophy for testing. That award stays in the current session.
+- The debug panel is available only in a development build and in the separate test APK. Its changes stay in the current session and do not write the player save or trophy records.
+- A development build and the separate test APK have a debug button that awards a trophy for testing. That award stays in the current session.
+- A release build hides the debug panel, the test-mode entry, and development logs. Settings in a release build keep exit.
 
 ### Presentation helpers that do not change rules
 
@@ -93,6 +95,7 @@ These older prompt lines are not current rules:
 - Clear previews, drink animation, bomb and pistol aim previews, trophy award, and the trophy room are in the current UI.
 - The play layout and full test toolbar match the layout from before the later visual polish. The child at the bottom keeps the original display scale.
 - The debug panel can set juice, queue a drink, set moves to 1, add items, add score, and award a trophy for testing. Those actions do not write the player save.
+- A release build hides the debug panel and the test-mode entry. The separate test APK keeps them.
 
 ## Open questions
 
